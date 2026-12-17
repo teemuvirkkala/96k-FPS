@@ -9,7 +9,7 @@ uniform sampler2DArray A;  // albedo (sRGB) + gloss
 uniform sampler2DArray B;  // tangent-space normal x, y + metalness + emission
 uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
 uniform vec4 E;            // eye position, time
-uniform vec4 L[8];         // 4 x (light position, radius), 4 x light colour times pi
+uniform vec4 L[8];         // 4 x (light position, radius), 4 x (light colour times pi, panel brightness)
 out vec4 o;
 
 // Stand-in for bounce light until it is baked: the lit floor sends light up,
@@ -44,27 +44,36 @@ void main() {
   vec2 g = vec2(-1.04, 1.04) * (min(e.x * e.x, exp2(-9.28 * nv)) * e.x + e.y) + e.zw;
   vec3 c = cd * sky(n.y) + (f0 * g.x + g.y) * sky(reflect(-v, n).y);
 
+  float em = 1.;  // brightness of the panel this pixel belongs to
   for (int i = 0; i < 4; i++) {
     vec3 l = L[i].xyz - P;
-    float d = length(l), z = l.y, sh = 0.;
-    // Shadow: project like shadow.vert and compare depths. Four bilinear
-    // comparisons 3 texels apart soften the edge. Outside the map: lit.
-    for (int j = 0; j < 4; j++)
-      sh += texture(S, vec4(-l.xz / z / 8. + .5 + (vec2(j & 1, j / 2) - .5) * .003, i, 1. - .1 / z));
+    float d = length(l), z = l.y;
+    if (d < 1.) em = L[i + 4].a;  // a panel is within 0.8 m of its light
     l /= d;
+    float nl = max(dot(n, l), 0.);
     // Smooth cut-off at the light's radius. The panels face down and emit
     // like a flat diffuser: falloff with the cosine of the angle below them.
-    float f = pow(clamp(1. - pow(d / L[i].w, 4.), 0., 1.), 2.) / (d * d + 1.) * max(l.y, 0.)
-        * mix(1., sh * .25, step(max(abs(l.x), abs(l.z)) * d, 3.9 * z));
+    float f = pow(clamp(1. - pow(d / L[i].w, 4.), 0., 1.), 2.) / (d * d + 1.) * max(l.y, 0.) * nl;
+    // No light arrives on the ceiling or on faces turned away: skip the
+    // shadow lookups and the highlight there.
+    if (f <= 0.) continue;
+    // Shadow: project like shadow.vert and compare depths. Four bilinear
+    // comparisons 3 texels apart soften the edge. Outside the map: lit.
+    if (max(abs(l.x), abs(l.z)) * d < 3.9 * z) {
+      float sh = 0.;
+      for (int j = 0; j < 4; j++)
+        sh += texture(S, vec4(-l.xz / l.y / 8. + .5 + (vec2(j & 1, j / 2) - .5) * .003, i, 1. - .1 / z));
+      f *= sh * .25;
+    }
     vec3 w = normalize(l + v);
     // The panel is not a point: widen the lobe with its apparent size.
     float al = min(ar + .3 / d, 1.), a2 = al * al;
-    float nl = max(dot(n, l), 0.), nh = max(dot(n, w), 0.), x = nh * nh * (a2 - 1.) + 1.;
+    float nh = max(dot(n, w), 0.), x = nh * nh * (a2 - 1.) + 1.;
     vec3 F = f0 + (1. - f0) * pow(1. - max(dot(v, w), 0.), 5.);
     // GGX distribution times pi, and Hammon's height-correlated Smith visibility.
-    c += L[i + 4].rgb * f * nl * (cd + F * a2 / (x * x) * .5 / mix(2. * nl * nv, nl + nv, al));
+    c += L[i + 4].rgb * f * (cd + F * a2 / (x * x) * .5 / mix(2. * nl * nv, nl + nv, al));
   }
-  c += a.rgb * b.a * 4.;
+  c += a.rgb * b.a * 4. * em;
   c *= 1.8;  // exposure
   c = clamp(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0., 1.);  // ACES fit (Narkowicz)
   o = vec4(pow(c, vec3(1. / 2.2)), 1);

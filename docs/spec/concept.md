@@ -115,8 +115,10 @@ Moving objects and detailed models are planned, so lighting is split by how it c
    *Done in 0.2.0-alpha.*
 2. **Direct light, real time:** shadow maps ([ADR-0006](../adr/0006-shadow-maps.md)). Each
    panel faces down, so one 2D map per light, not a cube map. *Done in 0.2.0-alpha for the
-   four lights, drawn every frame.* Still to do: with more lights, only those near the player
-   cast shadows; once objects move, cache the static depth and redraw only the moving objects.
+   four lights; since 0.2.2-alpha drawn only when the scene changes
+   ([ADR-0007](../adr/0007-shadow-maps-on-demand.md)).* Still to do: with more lights, only
+   those near the player cast shadows; once objects move, cache the static depth and redraw
+   only the moving objects.
 3. **Bounce light, baked at load in wasm:** a lightmap or an irradiance volume (which also lights
    moving objects). It replaces the fill light in `room.frag`.
 4. **Post-processing:** bloom on the panels and box-projected reflections of the room.

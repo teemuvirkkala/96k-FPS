@@ -4,7 +4,8 @@
 const c = document.querySelector('canvas');
 const hud = document.getElementById('h');
 onerror = onunhandledrejection = (ev) => hud.textContent = ev.reason || ev.message || ev;
-const gl = c.getContext('webgl2');
+// Laptops with two GPUs may otherwise give the page the slower one.
+const gl = c.getContext('webgl2', {powerPreference: 'high-performance'});
 if (!gl) throw 'WebGL2 is not available';
 
 WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
@@ -64,6 +65,11 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.uniform1i(u('S'), 2);
   const FB = gl.FRAMEBUFFER, shadowBuffer = gl.createFramebuffer();
+  // Nothing moves yet, so the shadow maps are drawn once (ADR-0007). Set
+  // `shadows` again when something moves. #shadows in the address redraws
+  // them every frame, to measure what that costs.
+  const everyFrame = location.hash == '#shadows';
+  let shadows = 1;
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
 
@@ -91,20 +97,35 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   };
   c.onpointerup = c.onpointercancel = (ev) => delete touches[ev.pointerId];
 
-  let last = 0, frames = 0, second = 0;
+  // HUD, once a second: frames, average and worst frame time, and the GPU's
+  // time per frame where the browser offers a timer query (most desktops).
+  // The frame loop allocates nothing, so garbage collection cannot stall it:
+  // queries are reused, uniforms are read from F at an offset.
+  const tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'), queries = [], spare = [];
+  let last = 0, frames = 0, second = 0, worst = 0, gpu = 0, gpuFrames = 0;
+  const ms = (x) => x.toFixed(1) + ' ms';
+  const k = (a, b) => keys[a] || keys[b] ? 1 : 0;
   const loop = (now) => {
     requestAnimationFrame(loop);
     const dt = last ? (now - last) / 1000 : 0;
+    if (!last) second = now;
     last = now;
+    worst = Math.max(worst, dt);
+    while (queries[0] && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
+      const q = queries.shift();
+      if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) gpu += gl.getQueryParameter(q, gl.QUERY_RESULT), gpuFrames++;
+      spare.push(q);
+    }
     if (++frames && now - second > 1000) {
-      hud.textContent = frames + ' fps';
-      frames = 0;
+      hud.textContent = frames + ' fps, ' + ms((now - second) / frames) + ', worst ' + ms(worst * 1e3) +
+          (gpuFrames ? ', GPU ' + ms(gpu / gpuFrames / 1e6) : '');
+      frames = worst = gpu = gpuFrames = 0;
       second = now;
     }
-    const k = (a, b) => keys[a] || keys[b] ? 1 : 0;
     let sx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft');
     let sz = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown');
-    for (const t of Object.values(touches)) {
+    for (const id in touches) {
+      const t = touches[id];
       if (t[4]) sx += (t[0] - t[2]) / 50, sz -= (t[1] - t[3]) / 50;
     }
     const r = Math.min(devicePixelRatio, 1.5);
@@ -113,24 +134,31 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     e.frame(dt, sx, sz, lookX, lookY, w / h);
     lookX = lookY = 0;
 
-    // Shadow maps, every frame so that moving objects will cast shadows.
-    gl.useProgram(Q);
-    gl.bindFramebuffer(FB, shadowBuffer);
-    gl.viewport(0, 0, SM, SM);
-    for (let i = 0; i < 4; i++) {
-      gl.framebufferTextureLayer(FB, gl.DEPTH_ATTACHMENT, shadowTexture, 0, i);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.uniform3fv(uQ, F.subarray(20 + i * 4, 23 + i * 4));
-      gl.drawArrays(gl.TRIANGLES, 0, n);
+    if (tq) {
+      queries.push(spare.pop() || gl.createQuery());
+      gl.beginQuery(tq.TIME_ELAPSED_EXT, queries.at(-1));
     }
-    gl.bindFramebuffer(FB, null);
-    gl.useProgram(P);
+    if (shadows || everyFrame) {
+      shadows = 0;
+      gl.useProgram(Q);
+      gl.bindFramebuffer(FB, shadowBuffer);
+      gl.viewport(0, 0, SM, SM);
+      for (let i = 0; i < 4; i++) {
+        gl.framebufferTextureLayer(FB, gl.DEPTH_ATTACHMENT, shadowTexture, 0, i);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.uniform3fv(uQ, F, 20 + i * 4, 3);
+        gl.drawArrays(gl.TRIANGLES, 0, n);
+      }
+      gl.bindFramebuffer(FB, null);
+      gl.useProgram(P);
+    }
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix4fv(uV, false, F.subarray(0, 16));
-    gl.uniform4fv(uE, F.subarray(16, 20));
-    gl.uniform4fv(uL, F.subarray(20, 52));
+    gl.uniformMatrix4fv(uV, false, F, 0, 16);
+    gl.uniform4fv(uE, F, 16, 4);
+    gl.uniform4fv(uL, F, 20, 32);
     gl.drawArrays(gl.TRIANGLES, 0, n);
+    if (tq) gl.endQuery(tq.TIME_ELAPSED_EXT);
   };
   requestAnimationFrame(loop);
 });

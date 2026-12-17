@@ -1,6 +1,7 @@
 # ADR-0006: Real-time shadow maps for downward lights
 
-**Status:** Accepted, 2026-12-17
+**Status:** Accepted, 2026-12-17. Drawing the maps every frame is superseded by
+[ADR-0007](0007-shadow-maps-on-demand.md).
 
 ## Context
 
