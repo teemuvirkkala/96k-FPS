@@ -96,14 +96,26 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   };
   c.onpointerup = c.onpointercancel = (ev) => delete touches[ev.pointerId];
 
-  let last = 0, frames = 0, second = 0;
+  // HUD, once a second: frames, average and worst frame time, and the GPU's
+  // time per frame where the browser offers a timer query (most desktops).
+  const tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'), queries = [];
+  let last = 0, frames = 0, second = 0, worst = 0, gpu = 0, gpuFrames = 0;
+  const ms = (x) => x.toFixed(1) + ' ms';
   const loop = (now) => {
     requestAnimationFrame(loop);
     const dt = last ? (now - last) / 1000 : 0;
+    if (!last) second = now;
     last = now;
+    worst = Math.max(worst, dt);
+    while (queries[0] && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
+      const q = queries.shift();
+      if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) gpu += gl.getQueryParameter(q, gl.QUERY_RESULT), gpuFrames++;
+      gl.deleteQuery(q);
+    }
     if (++frames && now - second > 1000) {
-      hud.textContent = frames + ' fps';
-      frames = 0;
+      hud.textContent = frames + ' fps, ' + ms((now - second) / frames) + ', worst ' + ms(worst * 1e3) +
+          (gpuFrames ? ', GPU ' + ms(gpu / gpuFrames / 1e6) : '');
+      frames = worst = gpu = gpuFrames = 0;
       second = now;
     }
     const k = (a, b) => keys[a] || keys[b] ? 1 : 0;
@@ -118,6 +130,10 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     e.frame(dt, sx, sz, lookX, lookY, w / h);
     lookX = lookY = 0;
 
+    if (tq) {
+      queries.push(gl.createQuery());
+      gl.beginQuery(tq.TIME_ELAPSED_EXT, queries.at(-1));
+    }
     if (shadows || everyFrame) {
       shadows = 0;
       gl.useProgram(Q);
@@ -138,6 +154,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     gl.uniform4fv(uE, F.subarray(16, 20));
     gl.uniform4fv(uL, F.subarray(20, 52));
     gl.drawArrays(gl.TRIANGLES, 0, n);
+    if (tq) gl.endQuery(tq.TIME_ELAPSED_EXT);
   };
   requestAnimationFrame(loop);
 });
