@@ -1,11 +1,13 @@
 #version 300 es
 precision highp float;
 precision highp sampler2DArray;
+precision highp sampler2DArrayShadow;
 in vec3 P, N;
 in vec2 U;
 flat in float M;
 uniform sampler2DArray A;  // albedo (sRGB) + gloss
 uniform sampler2DArray B;  // tangent-space normal x, y + metalness + emission
+uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
 uniform vec4 E;            // eye position, time
 uniform vec4 L[8];         // 4 x (light position, radius), 4 x light colour times pi
 out vec4 o;
@@ -44,11 +46,16 @@ void main() {
 
   for (int i = 0; i < 4; i++) {
     vec3 l = L[i].xyz - P;
-    float d = length(l);
+    float d = length(l), z = l.y, sh = 0.;
+    // Shadow: project like shadow.vert and compare depths. Four bilinear
+    // comparisons 3 texels apart soften the edge. Outside the map: lit.
+    for (int j = 0; j < 4; j++)
+      sh += texture(S, vec4(-l.xz / z / 8. + .5 + (vec2(j & 1, j / 2) - .5) * .003, i, 1. - .1 / z));
     l /= d;
     // Smooth cut-off at the light's radius. The panels face down and emit
     // like a flat diffuser: falloff with the cosine of the angle below them.
-    float f = pow(clamp(1. - pow(d / L[i].w, 4.), 0., 1.), 2.) / (d * d + 1.) * max(l.y, 0.);
+    float f = pow(clamp(1. - pow(d / L[i].w, 4.), 0., 1.), 2.) / (d * d + 1.) * max(l.y, 0.)
+        * mix(1., sh * .25, step(max(abs(l.x), abs(l.z)) * d, 3.9 * z));
     vec3 w = normalize(l + v);
     // The panel is not a point: widen the lobe with its apparent size.
     float al = min(ar + .3 / d, 1.), a2 = al * al;

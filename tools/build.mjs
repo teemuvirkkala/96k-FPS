@@ -53,7 +53,10 @@ const js = transformSync(readFileSync(at('src/game.js'), 'utf8'), {
   minify: !debug,
   format: 'iife',
   target: 'es2022',
-  define: {VS: JSON.stringify(glsl('room.vert')), FS: JSON.stringify(glsl('room.frag'))},
+  define: {
+    VS: JSON.stringify(glsl('room.vert')), FS: JSON.stringify(glsl('room.frag')),
+    SV: JSON.stringify(glsl('shadow.vert')), SF: JSON.stringify(glsl('shadow.frag')),
+  },
 }).code.trim();
 const jsBytes = Buffer.from(js);
 

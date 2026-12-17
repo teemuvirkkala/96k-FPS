@@ -18,15 +18,15 @@ floor costs before any content is planned.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 689 | 689 |
-| JS + shaders | 4,456 | 2,373 |
+| JS + shaders | 5,560 | 2,753 |
 | wasm | 5,809 | 3,146 |
-| Payload (JS + wasm together) | 10,268 | 5,896 |
-| **dist/index.html** | | **6,585 (6.7% of the budget)** |
+| Payload (JS + wasm together) | 11,372 | 6,310 |
+| **dist/index.html** | | **6,999 (7.1% of the budget)** |
 
 What Phase 0 generates: six 256 x 256 materials (stone floor tiles, bricks, rusty metal,
 concrete, light panels, crates), each with colour, gloss, metalness, a normal map and emission, plus
 510 vertices of room geometry. All six material programs together are 381 bytes
-before compression.
+before compression. Four ceiling lights cast real-time shadows.
 
 ## Versions
 
