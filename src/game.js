@@ -1,8 +1,11 @@
 // Runs inside the packed page. The loader passes the wasm bytes as `W`;
 // the build replaces VS and FS with the minified shaders.
-/* global W, VS, FS, SV, SF */
+/* global W, Z, VS, FS, SV, SF */
 const c = document.querySelector('canvas');
 const hud = document.getElementById('h');
+// The page's size as fetched, linked to the unchanged file. Saving the page
+// from the browser re-encodes the payload as text, so a saved copy is bigger.
+document.getElementById('d').textContent = Z.toLocaleString('en') + ' bytes \u2193';
 onerror = onunhandledrejection = (ev) => hud.textContent = ev.reason || ev.message || ev;
 // Laptops with two GPUs may otherwise give the page the slower one.
 const gl = c.getContext('webgl2', {powerPreference: 'high-performance'});

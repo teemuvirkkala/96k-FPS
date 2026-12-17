@@ -2,7 +2,7 @@
 // walks a few steps, and saves screenshots to dist/shots/. Fails on page errors.
 // Needs Playwright (preinstalled in Claude Code cloud sessions, or npm i -g playwright).
 import {createRequire} from 'node:module';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync, statSync} from 'node:fs';
 import {server} from './serve.mjs';
 
 const {chromium, devices} = createRequire(import.meta.url)('playwright');
@@ -41,7 +41,11 @@ for (const [name, options] of [
   // getContext returns the page's own context: a non-zero error means a draw failed.
   const glError = await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getError());
   if (glError) { failed = true; console.error(name, 'WebGL error', glError); }
-  console.log(name, await page.textContent('#h'));
+  // The download link shows the page's real size.
+  const size = statSync(new URL('../dist/index.html', import.meta.url)).size.toLocaleString('en') + ' bytes \u2193';
+  const shown = await page.textContent('#d');
+  if (shown != size) { failed = true; console.error(name, `size shows "${shown}", expected "${size}"`); }
+  console.log(name, await page.textContent('#h'), '|', shown);
 }
 await browser.close();
 server.close();
