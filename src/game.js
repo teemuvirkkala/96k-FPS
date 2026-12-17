@@ -64,6 +64,11 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.uniform1i(u('S'), 2);
   const FB = gl.FRAMEBUFFER, shadowBuffer = gl.createFramebuffer();
+  // Nothing moves yet, so the shadow maps are drawn once (ADR-0007). Set
+  // `shadows` again when something moves. #shadows in the address redraws
+  // them every frame, to measure what that costs.
+  const everyFrame = location.hash == '#shadows';
+  let shadows = 1;
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
 
@@ -113,18 +118,20 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     e.frame(dt, sx, sz, lookX, lookY, w / h);
     lookX = lookY = 0;
 
-    // Shadow maps, every frame so that moving objects will cast shadows.
-    gl.useProgram(Q);
-    gl.bindFramebuffer(FB, shadowBuffer);
-    gl.viewport(0, 0, SM, SM);
-    for (let i = 0; i < 4; i++) {
-      gl.framebufferTextureLayer(FB, gl.DEPTH_ATTACHMENT, shadowTexture, 0, i);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.uniform3fv(uQ, F.subarray(20 + i * 4, 23 + i * 4));
-      gl.drawArrays(gl.TRIANGLES, 0, n);
+    if (shadows || everyFrame) {
+      shadows = 0;
+      gl.useProgram(Q);
+      gl.bindFramebuffer(FB, shadowBuffer);
+      gl.viewport(0, 0, SM, SM);
+      for (let i = 0; i < 4; i++) {
+        gl.framebufferTextureLayer(FB, gl.DEPTH_ATTACHMENT, shadowTexture, 0, i);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.uniform3fv(uQ, F.subarray(20 + i * 4, 23 + i * 4));
+        gl.drawArrays(gl.TRIANGLES, 0, n);
+      }
+      gl.bindFramebuffer(FB, null);
+      gl.useProgram(P);
     }
-    gl.bindFramebuffer(FB, null);
-    gl.useProgram(P);
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(uV, false, F.subarray(0, 16));

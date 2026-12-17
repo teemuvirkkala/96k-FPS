@@ -7,7 +7,8 @@
 | [ADR-0003](0003-self-reading-page.md) | The page reads its own bytes to unpack the payload | Accepted |
 | [ADR-0004](0004-deterministic-generation.md) | Generation never uses JavaScript maths | Accepted |
 | [ADR-0005](0005-metallic-roughness-shading.md) | Metallic-roughness shading and texture channels | Accepted |
-| [ADR-0006](0006-shadow-maps.md) | Real-time shadow maps for downward lights | Accepted |
+| [ADR-0006](0006-shadow-maps.md) | Real-time shadow maps for downward lights | Accepted, partly superseded by ADR-0007 |
+| [ADR-0007](0007-shadow-maps-on-demand.md) | Draw shadow maps only when the scene changes | Accepted |
 
 Add a new file `NNNN-short-name.md` for each decision and a row here. Supersede a
 decision with a new one instead of rewriting it.
