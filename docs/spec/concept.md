@@ -1,0 +1,142 @@
+# 96 KB procedural game in WebAssembly
+
+**Status:** 🚧 In progress: Phase 0 prototype (one generated, lit room)
+**Started:** 2026-12-17
+
+> The live concept document: change it here. Decisions are in [`docs/adr/`](../adr/README.md).
+
+## Summary
+
+A complete 3D game delivered as a single web page of at most 96 KiB (98,304 bytes), in the
+spirit of [.kkrieger](https://en.wikipedia.org/wiki/.kkrieger) (.theprodukkt, Breakpoint
+2004, 97,280 bytes). Nearly all content is generated when the game loads: textures, meshes,
+levels, sound and music. The engine and generators run in WebAssembly. The browser supplies
+the GPU (WebGL2 or WebGPU), audio, input, fonts and decompression.
+
+The question behind the idea: how much game fits in 96 KB today, compared to .kkrieger's
+single short level?
+
+## What .kkrieger did
+
+- **Content as recipes, not data.** Textures, meshes and animations were stored as operator
+  graphs (noise → blur → colourise → normal map…) built in Farbrausch's own editor,
+  *werkkzeug3*. The exe stored the graphs and the code for each operator, and ran them at start.
+- **Music as notes plus a synthesizer.** The *V2* softsynth played sequence data, so minutes of
+  music cost a few KB.
+- **An executable packer.** *kkrunchy* compressed the exe with context-mixing and an x86-aware
+  filter, far better than zip.
+- **Costs.** Long generation time at start and a lot of RAM (hundreds of MB, a lot in 2004).
+  The game was one level that takes a few minutes to play.
+
+## How the browser changes the budget
+
+### Gains
+
+| Gain | Why it saves bytes |
+|---|---|
+| WebGL2 or WebGPU | No driver or windowing code. Shaders are text and compress well. |
+| GPU-side generation | Noise, textures and even signed-distance-field geometry can be generated in shaders: a few hundred bytes of shader replaces KB of CPU code, and generation takes seconds instead of a minute. |
+| Web Audio | Oscillators, filters, convolution reverb and an `AudioWorklet` for a custom synth. |
+| Canvas 2D text | Fonts and text layout for menus and the HUD at no cost. Glyphs and emoji can also be stamped into textures (fonts differ between operating systems, so results vary). |
+| `DecompressionStream` | Built-in deflate in every major browser: the unpacker costs a few dozen bytes. |
+| Wasm floats are IEEE 754 | Generation gives the same result on every machine, as long as the generators do not call `Math.sin` and the like from JavaScript (whose precision differs between engines). Write those functions in wasm. |
+
+### Costs
+
+- **The loader.** HTML plus JavaScript glue for WebGL/WebGPU, input and audio: roughly 2–4 KB
+  compressed. WebGPU needs more set-up code than WebGL2.
+- **Deflate is weaker than kkrunchy.** A custom context-mixing unpacker (as
+  [Roadroller](https://github.com/lifthrasiir/roadroller) does for JavaScript) costs about 1–2 KB
+  of JavaScript and saves roughly 10–20% of the payload. That pays for itself once the payload is
+  over about 20 KB, so at 96 KB it is worth it.
+- **Toolchains add bloat.** Emscripten's runtime and Rust's standard library are too heavy.
+  Use C, Zig or `no_std` Rust with no libc, then `wasm-opt -Oz`. Prefer small shared functions to
+  inlining and keep data in tables, because that compresses better.
+
+## Rough budget
+
+Estimates to check with a prototype, all sizes after compression:
+
+| Part | KB |
+|---|---|
+| Loader: HTML, JS glue, unpacker | 3–5 |
+| Engine core: math, scene, collision, physics, entities | 15–20 |
+| Texture generator, about 40 operators | 6–10 |
+| Mesh generator: primitives, extrude, bevel, subdivide, deform | 8–12 |
+| Shaders: lighting, shadows, post-processing, generation | 5–8 |
+| Synthesizer and sequencer | 5–8 |
+| Game: player, weapons, AI, HUD, menus | 10–15 |
+| **Content data:** operator graphs, levels, music, text | **25–35** |
+| **Total** | **≈ 96** |
+
+The engine takes about two thirds; content takes the rest. With a compact graph format
+(4–10 bytes per operator), 30 KB of content is roughly:
+
+- 100+ materials at 150–300 bytes each
+- 100+ meshes at 100–300 bytes each
+- 10–15 enemy types assembled from shared parts and animations
+- 3–5 music tracks at 1–3 KB each
+- 20–40 hand-built rooms at 300–1,000 bytes each, **or** levels generated from a seed at almost no cost
+
+## Answer: how big a game?
+
+- **Hand-built levels:** a 30–60 minute single-player game with 6–10 distinct areas. That is
+  roughly 5–10 times .kkrieger's content.
+- **Seed-based levels (a roguelite):** length is unlimited. The 96 KB then limit **variety**
+  (how many materials, enemies and room types), not hours of play.
+
+The binding constraint is not bytes but **the authoring tool**. Farbrausch spent years on
+werkkzeug before .kkrieger. This project needs an editor for the operator graphs with live
+preview and an exporter that writes the compact format and drops unused operators from the
+build. The editor has no size limit and can itself be a web app that shares the same wasm
+generators.
+
+## Technical plan (draft)
+
+1. **Rules.** One HTML file, ≤ 98,304 bytes on disk, no network requests other than the page
+   reading itself ([ADR-0003](../adr/0003-self-reading-page.md)), any browser API
+   allowed. Target: current Chrome, Firefox and Safari on a mid-range laptop. Load in under 10 s.
+2. **Prototype the floor first.** Loader + WebGL2 + a wasm module that generates one textured,
+   lit room. Measure the bytes of each part before planning content. *Done in Phase 0: see the
+   size table in the [README](../../README.md#size).*
+3. **Operator-graph format.** Byte-coded operator ids, parameters quantised to 8–16 bits,
+   references to earlier nodes by index. Separate streams for opcodes and parameters compress
+   better.
+4. **Editor.** A browser app with a node graph, live preview and export. It uses the same wasm.
+5. **Packer.** Strip unused operators and shaders, then context-mixing compression. Track the size
+   of every part in CI.
+6. **Game.** Choose the genre only after steps 2–5 show the real budget.
+
+## Testing on an Android phone
+
+Run `npm run serve` (see the [README](../../README.md#try-it-on-an-android-phone)).
+Chrome on Android runs WebAssembly and WebGL2, and WebGPU on recent devices (to check on the
+target phone). Some APIs (WebGPU, `AudioWorklet`) need a secure context: HTTPS or `localhost`.
+A plain `http://<PC's IP address>` address is not secure.
+
+- **USB from a PC:** serve the folder on the PC, run `adb reverse tcp:8000 tcp:8000`, and open
+  `http://localhost:8000` on the phone. `chrome://inspect` on the PC shows the phone's console
+  and profiler.
+- **On the phone alone:** run a static server in Termux and open `localhost`.
+- **Over HTTPS:** GitHub Pages or a similar static host.
+- Opening the HTML file directly (`file://`) is unreliable on Android, so don't depend on it.
+
+Mobile-specific concerns: a touch control scheme (virtual sticks cost bytes, and pointer lock
+does not exist), slower GPUs and thermal throttling, a lower memory limit per tab, longer
+generation time, and audio that can only start after a tap.
+
+## Open questions
+
+- Genre: a .kkrieger-style FPS, or something cheaper to fill (a top-down shooter, a roguelite,
+  a puzzle game) where 96 KB goes further?
+- Hand-built or seed-generated levels, or a mix (hand-built hub, generated dungeons)?
+- WebGL2 (smaller loader, safest) or WebGPU (compute shaders for generation)? *WebGL2 for now:
+  [ADR-0002](../adr/0002-c-and-webgl2.md).*
+- Language: C, Zig or `no_std` Rust? *C with clang: [ADR-0002](../adr/0002-c-and-webgl2.md).*
+- Are system fonts and `speechSynthesis` allowed, given that they sound and look different on
+  each OS?
+- Target desktop only, or phones too (touch controls, weaker GPUs)? *Both:
+  [ADR-0001](../adr/0001-phones-are-a-target.md).*
+- Is the goal a demoscene competition entry (follow that party's rules) or a personal challenge?
+- Generated content must be identical in every browser: settled by
+  [ADR-0004](../adr/0004-deterministic-generation.md).

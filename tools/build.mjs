@@ -1,0 +1,93 @@
+// Builds dist/index.html: one self-contained page of at most 96 KiB.
+//
+//   src/main.c  --clang-->  wasm  --wasm-opt -Oz-->  wasm
+//   src/game.js + shaders  --esbuild--> minified JS
+//   [3-byte JS length][JS][wasm]  --deflate-raw-->  payload
+//   dist/index.html = small HTML + boot script + <plaintext> + payload
+//
+// The boot script fetches the page itself, takes the last bytes (the payload),
+// inflates them with the browser's DecompressionStream and runs the JS.
+// See docs/adr/0003-self-reading-page.md.
+
+import {execFileSync} from 'node:child_process';
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {deflateRawSync, constants} from 'node:zlib';
+import {transformSync} from 'esbuild';
+
+export const BUDGET = 96 * 1024;
+const root = new URL('..', import.meta.url).pathname;
+const at = (p) => root + p;
+const debug = process.argv.includes('--debug');
+const {version} = JSON.parse(readFileSync(at('package.json'), 'utf8'));
+mkdirSync(at('dist'), {recursive: true});
+
+// 1. C to wasm. CLANG can point to a clang that has the wasm32 target.
+// clang runs wasm-opt by itself when it finds one on PATH, so put ours first:
+// the output is then the same however the build is started.
+const env = {...process.env, PATH: at('node_modules/.bin') + ':' + process.env.PATH};
+execFileSync(process.env.CLANG || 'clang', [
+  '--target=wasm32', '-Oz', '-flto', '-nostdlib', '-mbulk-memory',
+  '-Wall', '-Wextra', '-Wno-unused-parameter', '-Werror',
+  '-Wl,--no-entry', '-Wl,--gc-sections', '-Wl,-z,stack-size=65536',
+  '-o', at('dist/game.wasm'), at('src/main.c'),
+], {stdio: 'inherit', env});
+execFileSync(at('node_modules/.bin/wasm-opt'), [
+  '-Oz', '--strip-debug', '--strip-producers', '--strip-target-features',
+  at('dist/game.wasm'), '-o', at('dist/game.wasm'),
+], {stdio: 'inherit'});
+const wasm = readFileSync(at('dist/game.wasm'));
+
+// 2. Shaders: drop comments and spaces that GLSL does not need.
+// Preprocessor lines (#version) keep their own line.
+const glsl = (f) => {
+  const lines = readFileSync(at('src/shaders/' + f), 'utf8')
+      .replace(/\/\/.*|\/\*[^]*?\*\//g, '')
+      .split('\n').map((l) => l.trim()).filter(Boolean);
+  const body = lines.filter((l) => l[0] != '#').join(' ')
+      .replace(/\s*([-+*\/=<>!&|,;:?(){}\[\]])\s*/g, '$1').replace(/\s+/g, ' ');
+  return lines.filter((l) => l[0] == '#').join('\n') + '\n' + body;
+};
+
+// 3. JS with the shaders inlined, minified into one function body.
+const js = transformSync(readFileSync(at('src/game.js'), 'utf8'), {
+  minify: !debug,
+  format: 'iife',
+  target: 'es2022',
+  define: {VS: JSON.stringify(glsl('room.vert')), FS: JSON.stringify(glsl('room.frag'))},
+}).code.trim();
+const jsBytes = Buffer.from(js);
+
+// 4. Payload.
+const raw = Buffer.concat([
+  Buffer.from([jsBytes.length & 255, jsBytes.length >> 8 & 255, jsBytes.length >> 16]),
+  jsBytes, wasm,
+]);
+const payload = deflateRawSync(raw, {level: 9, memLevel: 9, strategy: constants.Z_DEFAULT_STRATEGY});
+
+// 5. Page. The payload must be the very last bytes of the file.
+const boot = `fetch('').then(r=>r.arrayBuffer()).then(b=>new Response(new Blob([b.slice(-${payload.length})]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()).then(b=>{b=new Uint8Array(b);let n=b[0]|b[1]<<8|b[2]<<16;Function('W',new TextDecoder().decode(b.subarray(3,3+n)))(b.subarray(3+n))}).catch(e=>h.textContent=e)`;
+const head = '<!doctype html><meta name=viewport content="width=device-width,initial-scale=1">' +
+  `<title>96k-fps ${version}</title>`+'<style>body{margin:0;background:#000}canvas{position:fixed;width:100%;height:100%;touch-action:none}' +
+  '#h{position:fixed;padding:8px;color:#8f8;font:12px monospace}</style>' +
+  `<canvas></canvas><div id=h>loading</div><script>${boot}</script><plaintext style=display:none>`;
+const html = Buffer.concat([Buffer.from(head), payload]);
+writeFileSync(at('dist/index.html'), html);
+
+// 6. Report. Compressed sizes of the parts are measured alone, so they add up
+// to a little more than the payload.
+const z = (b) => deflateRawSync(b, {level: 9}).length;
+const rows = [
+  ['HTML + boot script', head.length, head.length],
+  ['JS + shaders', jsBytes.length, z(jsBytes)],
+  ['wasm', wasm.length, z(wasm)],
+  ['payload (JS + wasm)', raw.length, payload.length],
+  ['index.html', html.length, html.length],
+];
+console.log('part'.padEnd(22) + 'raw'.padStart(8) + 'packed'.padStart(9));
+for (const [name, r, p] of rows) console.log(name.padEnd(22) + String(r).padStart(8) + String(p).padStart(9));
+console.log(`version ${version}, budget used: ${(100 * html.length / BUDGET).toFixed(1)}% of ${BUDGET} bytes`);
+writeFileSync(at('dist/size.json'), JSON.stringify(Object.fromEntries(rows.map(([n, r, p]) => [n, {raw: r, packed: p}])), null, 2) + '\n');
+if (html.length > BUDGET) {
+  console.error(`dist/index.html is ${html.length - BUDGET} bytes over budget`);
+  process.exit(1);
+}

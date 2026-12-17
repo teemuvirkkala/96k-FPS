@@ -1,0 +1,92 @@
+# 96k-fps
+
+A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the spirit of
+.kkrieger. Textures, geometry and lighting are generated when the page loads, by C code
+compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
+phones.
+
+**Version 0.1.0-alpha, Phase 0:** one generated, lit room to walk around in. It measures what the engine
+floor costs before any content is planned.
+
+- Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
+- Decisions: [docs/adr/](docs/adr/README.md)
+
+## Size
+
+`npm run build` prints this table and fails if the page goes over budget.
+
+| Part | Raw bytes | Compressed |
+|---|---:|---:|
+| HTML + boot script | 689 | 689 |
+| JS + shaders | 3,921 | 2,075 |
+| wasm | 5,747 | 3,116 |
+| Payload (JS + wasm together) | 9,671 | 5,543 |
+| **dist/index.html** | | **6,232 (6.3% of the budget)** |
+
+What Phase 0 generates: six 256 x 256 materials (stone floor tiles, bricks, rusty metal,
+concrete, light panels, crates), each with colour, gloss, a normal map and emission, plus
+510 vertices of room geometry. All six material programs together are 381 bytes
+before compression.
+
+## Versions
+
+Versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 any release may
+change anything. The version is in `package.json`, shown in the page title, and listed in
+[CHANGELOG.md](CHANGELOG.md). Releases are tagged `vX.Y.Z` on `main`.
+
+## Build
+
+Needs Node.js 22 or newer and clang with the `wasm32` target plus `wasm-ld` (on Debian and
+Ubuntu: `apt install clang lld`; on macOS: `brew install llvm lld`, then set
+`CLANG=$(brew --prefix llvm)/bin/clang`).
+
+```sh
+npm install
+npm run build   # writes dist/index.html
+npm test        # builds, then checks size, unpacking, determinism and collision
+npm run serve   # serves dist/ on port 8000
+npm run shot    # screenshots in headless Chromium (desktop + Pixel 7); needs Playwright
+```
+
+`node tools/build.mjs --debug` keeps the JS readable.
+
+## Controls
+
+| | Desktop | Touch screen |
+|---|---|---|
+| Move | W A S D or arrow keys | Drag on the left half of the screen |
+| Look | Mouse (click to lock the pointer) | Drag on the right half |
+
+The first tap on a phone switches to full screen.
+
+## Try it on an Android phone
+
+The page unpacks itself by reading its own file ([ADR-0003](docs/adr/0003-self-reading-page.md)),
+so it must be served over HTTP, not opened as a file.
+
+- **USB (best for development):** `npm run serve`, then `adb reverse tcp:8000 tcp:8000`, and
+  open `http://localhost:8000/` in Chrome on the phone. `chrome://inspect` on the computer
+  shows the phone's console and profiler.
+- **Same Wi-Fi:** `npm run serve` prints the computer's address, for example
+  `http://192.168.1.20:8000/`. This works for Phase 0 but is not a secure origin, so later
+  features (`AudioWorklet`, WebGPU) will need `localhost` or HTTPS.
+- **HTTPS:** every push to `main` that passes the tests is published to GitHub Pages:
+  <https://teemuvirkkala.github.io/96k-fps/>.
+
+## Layout
+
+```
+src/main.c          generators (textures, geometry), player movement, camera, lights
+src/game.js         WebGL2 set-up, input, frame loop
+src/shaders/        vertex and fragment shaders
+tools/build.mjs     compile, minify, compress, pack into dist/index.html
+tools/serve.mjs     local server
+tools/shot.mjs      headless browser screenshots
+test/               size, unpacking, determinism and collision tests
+docs/spec/          concept, plan and open questions
+docs/adr/           decisions
+```
+
+## License
+
+[MIT](LICENSE)
