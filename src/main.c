@@ -279,8 +279,10 @@ static void box(float x0, float y0, float z0, float x1, float y1, float z1,
 #define RZ 12.f  // room half length
 #define RH 4.5f  // room height
 
+// Objects come before the room shell: drawn first, they fill the depth buffer,
+// and the GPU skips the hidden parts of the walls, floor and ceiling before
+// running the lighting shader on them.
 static void build(void) {
-  box(-RX, 0, -RZ, RX, RH, RZ, 1, 0, 2, INWARD);
   for (int i = -1; i <= 1; i++) {
     float z = i * 8.f;
     box(-RX, 0, z - .5f, -RX + .9f, RH, z + .5f, 3, -1, -1, SOLID);  // pillars
@@ -295,6 +297,7 @@ static void build(void) {
   box(-4, 0, 6, -2.8f, 1.2f, 7.2f, 5, -1, 5, FIT | SOLID);
   box(-3.85f, 1.2f, 6.15f, -2.95f, 2.1f, 7.05f, 5, -1, 5, FIT);
   box(4.5f, 0, 8, 5.5f, 1, 9, 5, -1, 5, FIT | SOLID);
+  box(-RX, 0, -RZ, RX, RH, RZ, 1, 0, 2, INWARD);  // room shell
 }
 
 // ---------------------------------------------------------------- player and frame
