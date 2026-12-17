@@ -5,7 +5,7 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.2.2-alpha, Phase 0:** one generated, lit room to walk around in. It measures what the engine
+**Version 0.2.3-alpha, Phase 0:** one generated, lit room to walk around in. It measures what the engine
 floor costs before any content is planned.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
@@ -18,10 +18,10 @@ floor costs before any content is planned.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 689 | 689 |
-| JS + shaders | 6,146 | 3,092 |
-| wasm | 5,875 | 3,166 |
-| Payload (JS + wasm together) | 12,024 | 6,700 |
-| **dist/index.html** | | **7,389 (7.5% of the budget)** |
+| JS + shaders | 6,137 | 3,107 |
+| wasm | 5,875 | 3,165 |
+| Payload (JS + wasm together) | 12,015 | 6,718 |
+| **dist/index.html** | | **7,407 (7.5% of the budget)** |
 
 What Phase 0 generates: six 256 x 256 materials (stone floor tiles, bricks, rusty metal,
 concrete, light panels, crates), each with colour, gloss, metalness, a normal map and emission, plus

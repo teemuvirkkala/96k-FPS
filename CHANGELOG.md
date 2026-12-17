@@ -2,6 +2,17 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.2.3-alpha
+
+Cheaper frames with the same image.
+
+- The room shell is drawn after the objects, so the hidden parts of the walls, floor and
+  ceiling are not lit and shaded. Frames took about 17% less time in a CPU renderer.
+- The frame loop no longer creates objects (array views, query objects), so garbage
+  collection cannot stall it: about 40 instead of 310 bytes per frame.
+- The page asks for the fast GPU on laptops that have two.
+- 7,407 bytes of the 98,304-byte budget (+18).
+
 ## 0.2.2-alpha
 
 Steadier frame rate ([ADR-0007](docs/adr/0007-shadow-maps-on-demand.md)).
