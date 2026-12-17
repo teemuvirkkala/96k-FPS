@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.2.1-alpha
+
+- The failing ceiling light now visibly flickers: its panel goes dark together with the light
+  it casts, in bursts of flicker between steady periods. Before, only the light in the room
+  changed and the panel kept glowing.
+- 7,044 bytes of the 98,304-byte budget (+45).
+
 ## 0.2.0-alpha
 
 Physically based shading ([ADR-0005](docs/adr/0005-metallic-roughness-shading.md)) and

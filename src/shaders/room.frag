@@ -9,7 +9,7 @@ uniform sampler2DArray A;  // albedo (sRGB) + gloss
 uniform sampler2DArray B;  // tangent-space normal x, y + metalness + emission
 uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
 uniform vec4 E;            // eye position, time
-uniform vec4 L[8];         // 4 x (light position, radius), 4 x light colour times pi
+uniform vec4 L[8];         // 4 x (light position, radius), 4 x (light colour times pi, panel brightness)
 out vec4 o;
 
 // Stand-in for bounce light until it is baked: the lit floor sends light up,
@@ -44,9 +44,11 @@ void main() {
   vec2 g = vec2(-1.04, 1.04) * (min(e.x * e.x, exp2(-9.28 * nv)) * e.x + e.y) + e.zw;
   vec3 c = cd * sky(n.y) + (f0 * g.x + g.y) * sky(reflect(-v, n).y);
 
+  float em = 1.;  // brightness of the panel this pixel belongs to
   for (int i = 0; i < 4; i++) {
     vec3 l = L[i].xyz - P;
     float d = length(l), z = l.y, sh = 0.;
+    if (d < 1.) em = L[i + 4].a;  // a panel is within 0.8 m of its light
     // Shadow: project like shadow.vert and compare depths. Four bilinear
     // comparisons 3 texels apart soften the edge. Outside the map: lit.
     for (int j = 0; j < 4; j++)
@@ -64,7 +66,7 @@ void main() {
     // GGX distribution times pi, and Hammon's height-correlated Smith visibility.
     c += L[i + 4].rgb * f * nl * (cd + F * a2 / (x * x) * .5 / mix(2. * nl * nv, nl + nv, al));
   }
-  c += a.rgb * b.a * 4.;
+  c += a.rgb * b.a * 4. * em;
   c *= 1.8;  // exposure
   c = clamp(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0., 1.);  // ACES fit (Narkowicz)
   o = vec4(pow(c, vec3(1. / 2.2)), 1);

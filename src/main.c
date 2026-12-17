@@ -363,9 +363,11 @@ EXPORT(frame) float *frame(float dt, float strafe, float fwd, float dyaw, float 
   for (int i = 0; i < 4; i++) {
     float *L = fr + 20 + i * 4, *C = fr + 36 + i * 4;
     L[0] = i & 1 ? 3 : -3; L[1] = RH - .12f; L[2] = i & 2 ? 4 : -4; L[3] = 15;
-    float k = 12;  // the shader's light colours include the factor pi (ADR-0005)
-    if (i == 3) k *= rnd((int)(t * 15), 0, 5) > .2f ? 1 : .15f;  // a failing tube
-    C[0] = k; C[1] = k * .86f; C[2] = k * .68f;
+    // A failing tube: steady for a while, then a burst of flicker in which
+    // it goes dark, panel and light together (C[3] dims the panel's glow).
+    float b = i == 3 && rnd((int)(t * 1.5f), 1, 5) > .6f && rnd((int)(t * 15), 0, 5) > .5f ? 0 : 1;
+    float k = 12 * b;  // the shader's light colours include the factor pi (ADR-0005)
+    C[0] = k; C[1] = k * .86f; C[2] = k * .68f; C[3] = b;
   }
   return fr;
 }
