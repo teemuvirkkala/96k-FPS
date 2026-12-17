@@ -2,6 +2,19 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.2.2-alpha
+
+Steadier frame rate ([ADR-0007](docs/adr/0007-shadow-maps-on-demand.md)).
+
+- Shadow maps are drawn once instead of every frame; `#shadows` in the address redraws them
+  every frame for comparison.
+- Lights skip their shadow lookups and highlight where no light arrives (the ceiling, faces
+  turned away). The image is unchanged. Frames took about 25% less time in a CPU renderer.
+- The HUD shows the average and worst frame time, and the GPU time where the browser offers a
+  timer query.
+- wasm SIMD was tried and not adopted: no effect on the frame rate, slower generation.
+- 7,389 bytes of the 98,304-byte budget (+345).
+
 ## 0.2.1-alpha
 
 - The failing ceiling light now visibly flickers: its panel goes dark together with the light
