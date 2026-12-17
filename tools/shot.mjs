@@ -38,6 +38,9 @@ for (const [name, options] of [
   await page.waitForTimeout(4000);
   await touch('pointerup', 2, .2, .2);
   await page.screenshot({path: `${out}${name}-walked.png`});
+  // getContext returns the page's own context: a non-zero error means a draw failed.
+  const glError = await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getError());
+  if (glError) { failed = true; console.error(name, 'WebGL error', glError); }
   console.log(name, await page.textContent('#h'));
 }
 await browser.close();
