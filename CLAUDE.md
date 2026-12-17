@@ -19,7 +19,9 @@ the content; `src/game.js` draws it with WebGL2. Read [README.md](README.md) fir
   a body when it helps, one logical change per commit. Types: `feat`, `fix`, `docs`, `refactor`,
   `test`, `chore`, `perf`, `revert`, `build`, `ci` (for example `feat(textures): add rust op`).
 - Keep PR descriptions succinct: a short summary line or two, the size table if it changed,
-  and how it was tested. No long narratives.
+  and how it was tested. No long narratives. Follow
+  [.github/pull_request_template.md](.github/pull_request_template.md), also when a PR is
+  opened through the API, which does not fill it in.
 - Pushes to `main` publish `dist/` to GitHub Pages after `npm test` passes, so `main` must
   always build and stay within budget.
 - Every change must keep working on phones ([ADR-0001](docs/adr/0001-phones-are-a-target.md)).
