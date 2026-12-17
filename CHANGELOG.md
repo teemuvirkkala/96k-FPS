@@ -2,6 +2,26 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.0-alpha
+
+A sci-fi corridor instead of a brick room.
+
+- Geometry from sweeps: a cross-section drawn along the corridor makes the vaulted walls, the
+  ribs and the pipes. The room is a 24 m corridor with a vault, ribs on buttresses, two pipe
+  runs on brackets, lights hung from the vault, doors at both ends and cargo containers.
+- Eight sci-fi materials: deck plates with a tread, wall panels with vents, riveted dark metal,
+  pipe steel, light panels, cargo containers, hazard stripes and light strips. New texture
+  operators `STRIPE` and `DOTS`; `SB` takes larger scales and biases.
+- Bounce light baked at load into a grid of probes, replacing the fixed fill light
+  ([ADR-0008](docs/adr/0008-baked-bounce-light.md)). The vault is lit by light from the floor
+  and walls, and the light strips tint what is near them.
+- Neutral white lights instead of warm ones.
+- The page shows its size in the top-right corner, as a link that downloads the unchanged
+  file. A copy saved with the browser's *Save page as* is bigger and does not run.
+- Generation takes about 110 ms longer. In the CPU renderer a frame takes 258 ms instead of
+  178 ms (1280 x 720); to measure on real phones.
+- 10,668 bytes of the 98,304-byte budget (+3,261).
+
 ## 0.2.3-alpha
 
 Cheaper frames with the same image.

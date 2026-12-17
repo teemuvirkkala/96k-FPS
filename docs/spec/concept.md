@@ -1,6 +1,6 @@
 # 96 KB procedural game in WebAssembly
 
-**Status:** 🚧 In progress: Phase 0 prototype (one generated, lit room)
+**Status:** 🚧 In progress: Phase 0 prototype (one generated, lit sci-fi corridor)
 **Started:** 2026-12-17
 
 > The live concept document: change it here. Decisions are in [`docs/adr/`](../adr/README.md).
@@ -119,9 +119,33 @@ Moving objects and detailed models are planned, so lighting is split by how it c
    ([ADR-0007](../adr/0007-shadow-maps-on-demand.md)).* Still to do: with more lights, only
    those near the player cast shadows; once objects move, cache the static depth and redraw
    only the moving objects.
-3. **Bounce light, baked at load in wasm:** a lightmap or an irradiance volume (which also lights
-   moving objects). It replaces the fill light in `room.frag`.
+3. **Bounce light, baked at load in wasm:** an irradiance volume of probes, which also lights
+   moving objects ([ADR-0008](../adr/0008-baked-bounce-light.md)). *Done in 0.3.0-alpha.* Still to
+   do: objects inside the corridor neither block nor reflect bounce light.
 4. **Post-processing:** bloom on the panels and box-projected reflections of the room.
+
+### Look
+
+The setting is **sci-fi**: a station or ship interior of painted panels, deck plates, ribs,
+pipes, hazard paint and light strips. Realism comes from shapes that are not boxes, from
+materials that show wear, and from light that bounces. Done in 0.3.0-alpha:
+
+- **Sweeps:** a cross-section swept along z gives the vaulted corridor, its ribs and the pipes
+  (`sweep()` in `src/main.c`). Textures run a whole number of tiles across each strip of the
+  cross-section, so panel seams meet the edges.
+- **Sci-fi materials:** deck plates with a tread, wall panels with vents, riveted dark metal,
+  pipes, cargo containers, hazard stripes and light strips. Two operators were added for them:
+  `STRIPE` (parallel lines) and `DOTS` (a regular grid).
+- **Bounce light** (Lighting, item 3).
+
+Next, roughly in order of effect:
+
+1. **Grime by position:** dirt that gathers at wall bases, in corners and under pipes, from
+   world position in the shader, and ambient occlusion for objects. It also hides that textures
+   repeat every 2 m.
+2. **Haze and coloured accent lights.**
+3. **Bloom** on panels and light strips (Lighting, item 4).
+4. **Sweeps along any axis:** vertical pipes, curved corners, door frames.
 
 ## Testing on an Android phone
 
@@ -143,6 +167,7 @@ generation time, and audio that can only start after a tap.
 
 ## Open questions
 
+- Setting: *sci-fi*, see [Look](#look).
 - Genre: a .kkrieger-style FPS, or something cheaper to fill (a top-down shooter, a roguelite,
   a puzzle game) where 96 KB goes further?
 - Hand-built or seed-generated levels, or a mix (hand-built hub, generated dungeons)?

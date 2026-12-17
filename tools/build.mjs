@@ -5,7 +5,8 @@
 //   [3-byte JS length][JS][wasm]  --deflate-raw-->  payload
 //   dist/index.html = small HTML + boot script + <plaintext> + payload
 //
-// The boot script fetches the page itself, takes the last bytes (the payload),
+// The boot script fetches the page itself, notes its size in Z (shown with a
+// link to download the unchanged file), takes the last bytes (the payload),
 // inflates them with the browser's DecompressionStream and runs the JS.
 // See docs/adr/0003-self-reading-page.md.
 
@@ -68,11 +69,12 @@ const raw = Buffer.concat([
 const payload = deflateRawSync(raw, {level: 9, memLevel: 9, strategy: constants.Z_DEFAULT_STRATEGY});
 
 // 5. Page. The payload must be the very last bytes of the file.
-const boot = `fetch('').then(r=>r.arrayBuffer()).then(b=>new Response(new Blob([b.slice(-${payload.length})]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()).then(b=>{b=new Uint8Array(b);let n=b[0]|b[1]<<8|b[2]<<16;Function('W',new TextDecoder().decode(b.subarray(3,3+n)))(b.subarray(3+n))}).catch(e=>h.textContent=e)`;
+const boot = `fetch('').then(r=>r.arrayBuffer()).then(b=>(Z=b.byteLength,new Response(new Blob([b.slice(-${payload.length})]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())).then(b=>{b=new Uint8Array(b);let n=b[0]|b[1]<<8|b[2]<<16;Function('W',new TextDecoder().decode(b.subarray(3,3+n)))(b.subarray(3+n))}).catch(e=>h.textContent=e)`;
 const head = '<!doctype html><meta name=viewport content="width=device-width,initial-scale=1">' +
   `<title>96k-fps ${version}</title>`+'<style>body{margin:0;background:#000}canvas{position:fixed;width:100%;height:100%;touch-action:none}' +
-  '#h{position:fixed;padding:8px;color:#8f8;font:12px monospace}</style>' +
-  `<canvas></canvas><div id=h>loading</div><script>${boot}</script><plaintext style=display:none>`;
+  '#h,#d{position:fixed;padding:8px;color:#8f8;font:12px monospace}#d{right:0}</style>' +
+  `<canvas></canvas><div id=h>loading</div><a id=d href="" download=96k-fps.html></a>` +
+  `<script>${boot}</script><plaintext style=display:none>`;
 const html = Buffer.concat([Buffer.from(head), payload]);
 writeFileSync(at('dist/index.html'), html);
 

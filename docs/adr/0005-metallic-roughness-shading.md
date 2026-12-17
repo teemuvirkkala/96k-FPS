@@ -1,6 +1,7 @@
 # ADR-0005: Metallic-roughness shading and texture channels
 
-**Status:** Accepted, 2026-12-17
+**Status:** Accepted, 2026-12-17. The fill light is superseded by
+[ADR-0008](0008-baked-bounce-light.md).
 
 ## Context
 
