@@ -48,9 +48,10 @@ static int wrap(int i, int n) { return ((i % n) + n) % n; }
 //
 // Each material is a small register program (see the opcode list below).
 // Eight float registers hold one tileable 256x256 grayscale layer each.
-// COLOR/PAINT/SHADE build the colour; GLOSS, EMIT and NORMAL fill the rest.
+// COLOR/PAINT/SHADE build the colour; GLOSS, METAL, EMIT and NORMAL fill the rest.
 // Output per material: albedo RGBA8 (sRGB colour + gloss) and
-// normal RGBA8 (tangent-space normal + emission).
+// normal RGBA8 (tangent-space normal x and y + metalness + emission).
+// The shader rebuilds the normal's z from x and y.
 
 #define TS 256
 #define TP (TS * TS)
@@ -61,7 +62,7 @@ static u8 normals[NMAT * TP * 4];
 static float reg[8][TP];
 static float col[TP * 3];
 
-enum { END, NOISE, CELLS, BRICK, ADD, MUL, MIX, SB, COLOR, PAINT, SHADE, GLOSS, EMIT, NORMAL };
+enum { END, NOISE, CELLS, BRICK, ADD, MUL, MIX, SB, COLOR, PAINT, SHADE, GLOSS, EMIT, NORMAL, METAL };
 // Signed byte parameters for SB: scale in 1/16 steps, bias in 1/64 steps.
 #define S(x) (u8)(int)((x) * 16)
 #define B(x) (u8)(int)((x) * 64)
@@ -110,12 +111,12 @@ static float brick(float x, float y, const u8 *p) {
   return sat((e - p[2]) / (p[3] + 1));
 }
 
-static const u8 param_count[] = {0, 4, 4, 7, 3, 3, 4, 4, 7, 8, 1, 1, 1, 2};
+static const u8 param_count[] = {0, 4, 4, 7, 3, 3, 4, 4, 7, 8, 1, 1, 1, 2, 1};
 
 static void run(int m, const u8 *p) {
   for (int i = 0; i < TP; i++) { col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = .5f; }
   u8 *alb = albedo + m * TP * 4, *nrm = normals + m * TP * 4;
-  for (int i = 0; i < TP; i++) { alb[i * 4 + 3] = 0; nrm[i * 4 + 3] = 0; }
+  for (int i = 0; i < TP; i++) { alb[i * 4 + 3] = 0; nrm[i * 4 + 2] = nrm[i * 4 + 3] = 0; }
   for (; *p != END; p += param_count[*p] + 1) {
     const u8 *a = p + 1;
     float *d = reg[a[0]], *r1 = reg[a[1] & 7], *r2 = reg[a[2] & 7], *r3 = reg[a[3] & 7];
@@ -140,6 +141,7 @@ static void run(int m, const u8 *p) {
         case SHADE: for (int j = 0; j < 3; j++) c[j] *= d[i]; break;
         case GLOSS: alb[i * 4 + 3] = (u8)(sat(d[i]) * 255); break;
         case EMIT: nrm[i * 4 + 3] = (u8)(sat(d[i]) * 255); break;
+        case METAL: nrm[i * 4 + 2] = (u8)(sat(d[i]) * 255); break;
         case NORMAL: {
           float k = a[1] / 8.f;
           float dx = d[py * TS + (px + 1) % TS] - d[py * TS + (px + TS - 1) % TS];
@@ -147,7 +149,6 @@ static void run(int m, const u8 *p) {
           float nx = -dx * k, ny = -dy * k, l = 1 / sqr(nx * nx + ny * ny + 1);
           nrm[i * 4] = (u8)((nx * l * .5f + .5f) * 255);
           nrm[i * 4 + 1] = (u8)((ny * l * .5f + .5f) * 255);
-          nrm[i * 4 + 2] = (u8)((l * .5f + .5f) * 255);
           break;
         }
       }
@@ -189,10 +190,11 @@ static const u8 materials[] = {
   CELLS, 1, 10, 0, 31,                  // r1 rust spots
   NOISE, 2, 8, 6, 32,
   MUL, 3, 1, 2, SB, 3, 3, S(-3), B(1.2),  // r3 rust mask
-  COLOR, 2, 78, 84, 92, 128, 134, 142,
+  COLOR, 2, 120, 126, 134, 170, 176, 184,
   PAINT, 2, 3, 80, 42, 22, 150, 78, 36,
   SB, 4, 0, S(.5), B(.5), SHADE, 4,
   SB, 5, 3, S(-.9), B(.95), MUL, 5, 5, 0, GLOSS, 5,
+  SB, 5, 3, S(-1), B(1), METAL, 5,       // bare metal, rust is not
   NORMAL, 0, 20, END,
 
   // 3 concrete: pillars
@@ -223,7 +225,7 @@ static const u8 materials[] = {
   COLOR, 2, 104, 70, 38, 150, 104, 58,
   PAINT, 3, 5, 62, 64, 68, 96, 98, 104,
   SB, 7, 3, S(.6), B(.6), SHADE, 7,
-  SB, 7, 5, S(.6), B(.1), GLOSS, 7,
+  SB, 7, 5, S(.6), B(.1), GLOSS, 7, METAL, 5,  // metal frame
   NORMAL, 4, 35, END,
 };
 
@@ -360,8 +362,8 @@ EXPORT(frame) float *frame(float dt, float strafe, float fwd, float dyaw, float 
 
   for (int i = 0; i < 4; i++) {
     float *L = fr + 20 + i * 4, *C = fr + 36 + i * 4;
-    L[0] = i & 1 ? 3 : -3; L[1] = RH - .3f; L[2] = i & 2 ? 4 : -4; L[3] = 15;
-    float k = 8;
+    L[0] = i & 1 ? 3 : -3; L[1] = RH - .12f; L[2] = i & 2 ? 4 : -4; L[3] = 15;
+    float k = 12;  // the shader's light colours include the factor pi (ADR-0005)
     if (i == 3) k *= rnd((int)(t * 15), 0, 5) > .2f ? 1 : .15f;  // a failing tube
     C[0] = k; C[1] = k * .86f; C[2] = k * .68f;
   }

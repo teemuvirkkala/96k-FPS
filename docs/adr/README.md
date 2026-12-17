@@ -6,6 +6,7 @@
 | [ADR-0002](0002-c-and-webgl2.md) | C compiled by clang, rendered with WebGL2 | Accepted |
 | [ADR-0003](0003-self-reading-page.md) | The page reads its own bytes to unpack the payload | Accepted |
 | [ADR-0004](0004-deterministic-generation.md) | Generation never uses JavaScript maths | Accepted |
+| [ADR-0005](0005-metallic-roughness-shading.md) | Metallic-roughness shading and texture channels | Accepted |
 
 Add a new file `NNNN-short-name.md` for each decision and a row here. Supersede a
 decision with a new one instead of rewriting it.
