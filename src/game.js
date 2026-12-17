@@ -1,6 +1,6 @@
 // Runs inside the packed page. The loader passes the wasm bytes as `W`;
 // the build replaces VS and FS with the minified shaders.
-/* global W, VS, FS */
+/* global W, VS, FS, SV, SF */
 const c = document.querySelector('canvas');
 const hud = document.getElementById('h');
 onerror = onunhandledrejection = (ev) => hud.textContent = ev.reason || ev.message || ev;
@@ -12,15 +12,20 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const M = e.memory.buffer;
   const F = new Float32Array(M, e.ptr(3), 52);
 
-  const P = gl.createProgram();
-  [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]].forEach(([t, s]) => {
-    const o = gl.createShader(t);
-    gl.shaderSource(o, s);
-    gl.compileShader(o);
-    gl.attachShader(P, o);
-  });
-  gl.linkProgram(P);
-  if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw gl.getProgramInfoLog(P);
+  const program = (vs, fs) => {
+    const p = gl.createProgram();
+    [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(([t, s]) => {
+      const o = gl.createShader(t);
+      gl.shaderSource(o, s);
+      gl.compileShader(o);
+      gl.attachShader(p, o);
+    });
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p);
+    return p;
+  };
+  const Q = program(SV, SF), uQ = gl.getUniformLocation(Q, 'Q');
+  const P = program(VS, FS);
   gl.useProgram(P);
   const u = (s) => gl.getUniformLocation(P, s);
   const uV = u('V'), uE = u('E'), uL = u('L');
@@ -46,6 +51,19 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     if (af) gl.texParameterf(T, af.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     gl.uniform1i(u('AB'[i]), i);
   }
+
+  // Shadow maps: one depth layer per light, sampled with hardware comparison.
+  // The light's projection mirrors the image, so back-face culling keeps the
+  // faces turned away from the light: surfaces facing it never shadow themselves.
+  const SM = 1024, T = gl.TEXTURE_2D_ARRAY, shadowTexture = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(T, shadowTexture);
+  gl.texStorage3D(T, 1, gl.DEPTH_COMPONENT24, SM, SM, 4);
+  gl.texParameteri(T, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+  gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.uniform1i(u('S'), 2);
+  const FB = gl.FRAMEBUFFER, shadowBuffer = gl.createFramebuffer();
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
 
@@ -94,6 +112,19 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     if (c.width != w || c.height != h) c.width = w, c.height = h;
     e.frame(dt, sx, sz, lookX, lookY, w / h);
     lookX = lookY = 0;
+
+    // Shadow maps, every frame so that moving objects will cast shadows.
+    gl.useProgram(Q);
+    gl.bindFramebuffer(FB, shadowBuffer);
+    gl.viewport(0, 0, SM, SM);
+    for (let i = 0; i < 4; i++) {
+      gl.framebufferTextureLayer(FB, gl.DEPTH_ATTACHMENT, shadowTexture, 0, i);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.uniform3fv(uQ, F.subarray(20 + i * 4, 23 + i * 4));
+      gl.drawArrays(gl.TRIANGLES, 0, n);
+    }
+    gl.bindFramebuffer(FB, null);
+    gl.useProgram(P);
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(uV, false, F.subarray(0, 16));

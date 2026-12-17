@@ -1,38 +1,71 @@
 #version 300 es
 precision highp float;
 precision highp sampler2DArray;
+precision highp sampler2DArrayShadow;
 in vec3 P, N;
 in vec2 U;
 flat in float M;
 uniform sampler2DArray A;  // albedo (sRGB) + gloss
-uniform sampler2DArray B;  // tangent-space normal + emission
+uniform sampler2DArray B;  // tangent-space normal x, y + metalness + emission
+uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
 uniform vec4 E;            // eye position, time
-uniform vec4 L[8];         // 4 x (light position, radius), 4 x light colour
+uniform vec4 L[8];         // 4 x (light position, radius), 4 x light colour times pi
 out vec4 o;
+
+// Stand-in for bounce light until it is baked: the lit floor sends light up,
+// the dark ceiling little down. y is the normal's (or reflection's) height.
+vec3 sky(float y) {
+  return mix(vec3(.07, .062, .052), vec3(.025, .025, .03), y * .5 + .5);
+}
+
 void main() {
   vec3 q = vec3(U, M);
   vec4 a = texture(A, q), b = texture(B, q);
 
   // Tangent frame from screen-space derivatives: no tangents in the vertices.
   vec3 n = normalize(N), d1 = dFdx(P), d2 = dFdy(P);
-  vec2 t1 = dFdx(U), t2 = dFdy(U);
+  vec2 t1 = dFdx(U), t2 = dFdy(U), h = b.xy * 2. - 1.;
   vec3 c2 = cross(d2, n), c1 = cross(n, d1);
   vec3 t = c2 * t1.x + c1 * t2.x, s = c2 * t1.y + c1 * t2.y;
   float k = inversesqrt(max(dot(t, t), dot(s, s)));
-  n = normalize(mat3(t * k, s * k, n) * (b.xyz * 2. - 1.));
+  n = normalize(mat3(t * k, s * k, n) * vec3(h, sqrt(max(1. - dot(h, h), 0.))));
 
-  vec3 v = normalize(E.xyz - P);
-  vec3 c = a.rgb * mix(vec3(.006, .006, .009), vec3(.016, .014, .012), n.y * .5 + .5);
+  // Metallic-roughness PBR. Gloss 0..1 maps to perceptual roughness 1..0.08.
+  // Light colours include the factor pi, so diffuse is just the albedo.
+  vec3 v = normalize(E.xyz - P), dn = fwidth(n);
+  vec3 cd = a.rgb * (1. - b.z), f0 = mix(vec3(.04), a.rgb, b.z);
+  float r = 1. - a.a * .92, nv = max(dot(n, v), 1e-4);
+  // Widen the highlight where the normal changes fast within a pixel, so
+  // normal-mapped gloss does not sparkle (Kaplanyan's specular anti-aliasing).
+  float ar = sqrt(min(r * r * r * r + min(dot(dn, dn), .2), 1.));
+
+  // Fill light: diffuse plus Karis's fit of the split-sum specular term.
+  vec4 e = r * vec4(-1, -.0275, -.572, .022) + vec4(1, .0425, 1.04, -.04);
+  vec2 g = vec2(-1.04, 1.04) * (min(e.x * e.x, exp2(-9.28 * nv)) * e.x + e.y) + e.zw;
+  vec3 c = cd * sky(n.y) + (f0 * g.x + g.y) * sky(reflect(-v, n).y);
+
   for (int i = 0; i < 4; i++) {
     vec3 l = L[i].xyz - P;
-    float r = length(l);
-    l /= r;
-    float f = pow(clamp(1. - pow(r / L[i].w, 4.), 0., 1.), 2.) / (r * r + 1.);
-    float e = 8. + a.a * 120.;  // gloss sharpens and brightens the highlight
-    float spec = a.a * (e + 8.) / 25. * pow(max(dot(n, normalize(l + v)), 0.), e);
-    c += L[i + 4].rgb * f * max(dot(n, l), 0.) * (a.rgb + spec);
+    float d = length(l), z = l.y, sh = 0.;
+    // Shadow: project like shadow.vert and compare depths. Four bilinear
+    // comparisons 3 texels apart soften the edge. Outside the map: lit.
+    for (int j = 0; j < 4; j++)
+      sh += texture(S, vec4(-l.xz / z / 8. + .5 + (vec2(j & 1, j / 2) - .5) * .003, i, 1. - .1 / z));
+    l /= d;
+    // Smooth cut-off at the light's radius. The panels face down and emit
+    // like a flat diffuser: falloff with the cosine of the angle below them.
+    float f = pow(clamp(1. - pow(d / L[i].w, 4.), 0., 1.), 2.) / (d * d + 1.) * max(l.y, 0.)
+        * mix(1., sh * .25, step(max(abs(l.x), abs(l.z)) * d, 3.9 * z));
+    vec3 w = normalize(l + v);
+    // The panel is not a point: widen the lobe with its apparent size.
+    float al = min(ar + .3 / d, 1.), a2 = al * al;
+    float nl = max(dot(n, l), 0.), nh = max(dot(n, w), 0.), x = nh * nh * (a2 - 1.) + 1.;
+    vec3 F = f0 + (1. - f0) * pow(1. - max(dot(v, w), 0.), 5.);
+    // GGX distribution times pi, and Hammon's height-correlated Smith visibility.
+    c += L[i + 4].rgb * f * nl * (cd + F * a2 / (x * x) * .5 / mix(2. * nl * nv, nl + nv, al));
   }
   c += a.rgb * b.a * 4.;
-  c = c / (1. + c);  // Reinhard tone mapping
+  c *= 1.8;  // exposure
+  c = clamp(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0., 1.);  // ACES fit (Narkowicz)
   o = vec4(pow(c, vec3(1. / 2.2)), 1);
 }
