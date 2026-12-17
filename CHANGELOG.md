@@ -16,9 +16,11 @@ A sci-fi corridor instead of a brick room.
   ([ADR-0008](docs/adr/0008-baked-bounce-light.md)). The vault is lit by light from the floor
   and walls, and the light strips tint what is near them.
 - Neutral white lights instead of warm ones.
+- The page shows its size in the top-right corner, as a link that downloads the unchanged
+  file. A copy saved with the browser's *Save page as* is bigger and does not run.
 - Generation takes about 110 ms longer. In the CPU renderer a frame takes 258 ms instead of
   178 ms (1280 x 720); to measure on real phones.
-- 10,555 bytes of the 98,304-byte budget (+3,148).
+- 10,668 bytes of the 98,304-byte budget (+3,261).
 
 ## 0.2.3-alpha
 

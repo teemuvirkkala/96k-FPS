@@ -17,11 +17,18 @@ floor costs before any content is planned.
 
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
-| HTML + boot script | 689 | 689 |
-| JS + shaders | 6,528 | 3,212 |
+| HTML + boot script | 762 | 762 |
+| JS + shaders | 6,608 | 3,249 |
 | wasm | 11,630 | 6,068 |
-| Payload (JS + wasm together) | 18,161 | 9,866 |
-| **dist/index.html** | | **10,555 (10.7% of the budget)** |
+| Payload (JS + wasm together) | 18,241 | 9,906 |
+| **dist/index.html** | | **10,668 (10.9% of the budget)** |
+
+The page shows its own size in the top-right corner, as the browser received it, and that
+text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
+number. Saving the page with the browser's *Save page as* in "complete" or "single file" form
+gives a bigger copy that does not run: the browser rewrites the page and stores the compressed
+payload as text, which turns many of its bytes into two or three
+([ADR-0003](docs/adr/0003-self-reading-page.md)).
 
 What Phase 0 generates: eight 256 x 256 materials (deck plates, wall panels, riveted dark
 metal, pipe steel, light panels, cargo containers, hazard stripes, light strips), each with
