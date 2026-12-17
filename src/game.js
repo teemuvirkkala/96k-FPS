@@ -4,7 +4,8 @@
 const c = document.querySelector('canvas');
 const hud = document.getElementById('h');
 onerror = onunhandledrejection = (ev) => hud.textContent = ev.reason || ev.message || ev;
-const gl = c.getContext('webgl2');
+// Laptops with two GPUs may otherwise give the page the slower one.
+const gl = c.getContext('webgl2', {powerPreference: 'high-performance'});
 if (!gl) throw 'WebGL2 is not available';
 
 WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
