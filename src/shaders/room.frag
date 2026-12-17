@@ -2,21 +2,17 @@
 precision highp float;
 precision highp sampler2DArray;
 precision highp sampler2DArrayShadow;
+precision highp sampler3D;
 in vec3 P, N;
 in vec2 U;
 flat in float M;
 uniform sampler2DArray A;  // albedo (sRGB) + gloss
 uniform sampler2DArray B;  // tangent-space normal x, y + metalness + emission
 uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
+uniform sampler3D I;       // bounce light: 9 x 6 x 13 probes, red, green and blue side by side along x
 uniform vec4 E;            // eye position, time
 uniform vec4 L[8];         // 4 x (light position, radius), 4 x (light colour times pi, panel brightness)
 out vec4 o;
-
-// Stand-in for bounce light until it is baked: the lit floor sends light up,
-// the dark ceiling little down. y is the normal's (or reflection's) height.
-vec3 sky(float y) {
-  return mix(vec3(.07, .062, .052), vec3(.025, .025, .03), y * .5 + .5);
-}
 
 void main() {
   vec3 q = vec3(U, M);
@@ -39,10 +35,15 @@ void main() {
   // normal-mapped gloss does not sparkle (Kaplanyan's specular anti-aliasing).
   float ar = sqrt(min(r * r * r * r + min(dot(dn, dn), .2), 1.));
 
-  // Fill light: diffuse plus Karis's fit of the split-sum specular term.
+  // Bounce light: diffuse plus Karis's fit of the split-sum specular term.
   vec4 e = r * vec4(-1, -.0275, -.572, .022) + vec4(1, .0425, 1.04, -.04);
   vec2 g = vec2(-1.04, 1.04) * (min(e.x * e.x, exp2(-9.28 * nv)) * e.x + e.y) + e.zw;
-  vec3 c = cd * sky(n.y) + (f0 * g.x + g.y) * sky(reflect(-v, n).y);
+  // The light arriving from direction n is a + b.n per channel: probes baked
+  // in main.c, blended by the hardware between the eight around P.
+  vec3 pg = clamp((P - vec3(-6, .3, -12)) / vec3(1.5, 1.18, 2), vec3(0), vec3(8, 5, 12)) + .5;
+  mat3x4 sh;
+  for (int i = 0; i < 3; i++) sh[i] = texture(I, (pg + vec3(i * 9, 0, 0)) / vec3(27, 6, 13));
+  vec3 c = cd * max(vec4(1, n) * sh, 0.) + (f0 * g.x + g.y) * max(vec4(1, reflect(-v, n)) * sh, 0.);
 
   float em = 1.;  // brightness of the panel this pixel belongs to
   for (int i = 0; i < 4; i++) {

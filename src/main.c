@@ -1,8 +1,8 @@
-// 96k-fps prototype: generates one lit room and moves the camera through it.
+// 96k-fps prototype: generates a lit sci-fi corridor and moves the camera through it.
 //
 // Compiled to WebAssembly with clang and no C library. Everything the GPU needs
-// (textures, vertices, camera matrix, lights) is generated here into static
-// buffers; the JavaScript loader only uploads and draws them.
+// (textures, vertices, bounce light, camera matrix, lights) is generated here
+// into static buffers; the JavaScript loader only uploads and draws them.
 //
 // All generation uses integer hashing and our own sin/cos, never JavaScript's
 // Math functions, so every browser produces the same bytes (see ADR-0004).
@@ -55,17 +55,21 @@ static int wrap(int i, int n) { return ((i % n) + n) % n; }
 
 #define TS 256
 #define TP (TS * TS)
-#define NMAT 6
+#define NMAT 8
 
 static u8 albedo[NMAT * TP * 4];
 static u8 normals[NMAT * TP * 4];
 static float reg[8][TP];
 static float col[TP * 3];
+// Per material, linear: average diffuse colour, average emitted light.
+// The bounce-light bake uses them for the surfaces it sees.
+static float mean[NMAT][6];
 
-enum { END, NOISE, CELLS, BRICK, ADD, MUL, MIX, SB, COLOR, PAINT, SHADE, GLOSS, EMIT, NORMAL, METAL };
-// Signed byte parameters for SB: scale in 1/16 steps, bias in 1/64 steps.
-#define S(x) (u8)(int)((x) * 16)
-#define B(x) (u8)(int)((x) * 64)
+enum { END, NOISE, CELLS, BRICK, ADD, MUL, MIX, SB, COLOR, PAINT, SHADE, GLOSS, EMIT, NORMAL, METAL,
+       STRIPE, DOTS };
+// Signed byte parameters for SB: scale in 1/8 steps (to +-16), bias in 1/32 steps (to +-4).
+#define S(x) (u8)(int)((x) * 8)
+#define B(x) (u8)(int)((x) * 32)
 
 // Tileable fractal value noise: base period f lattice cells, o octaves.
 static float noise(float x, float y, int f, int o, u32 seed) {
@@ -111,7 +115,7 @@ static float brick(float x, float y, const u8 *p) {
   return sat((e - p[2]) / (p[3] + 1));
 }
 
-static const u8 param_count[] = {0, 4, 4, 7, 3, 3, 4, 4, 7, 8, 1, 1, 1, 2, 1};
+static const u8 param_count[] = {0, 4, 4, 7, 3, 3, 4, 4, 7, 8, 1, 1, 1, 2, 1, 3, 2};
 
 static void run(int m, const u8 *p) {
   for (int i = 0; i < TP; i++) { col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = .5f; }
@@ -130,7 +134,7 @@ static void run(int m, const u8 *p) {
         case ADD: d[i] = r1[i] + r2[i]; break;
         case MUL: d[i] = r1[i] * r2[i]; break;
         case MIX: d[i] = lerp(r1[i], r2[i], r3[i]); break;
-        case SB: d[i] = sat(r1[i] * (signed char)a[2] / 16.f + (signed char)a[3] / 64.f); break;
+        case SB: d[i] = sat(r1[i] * (signed char)a[2] / 8.f + (signed char)a[3] / 32.f); break;
         case COLOR:
         case PAINT: {
           const u8 *k = a + (*p == PAINT ? 2 : 1);
@@ -151,96 +155,158 @@ static void run(int m, const u8 *p) {
           nrm[i * 4 + 1] = (u8)((ny * l * .5f + .5f) * 255);
           break;
         }
+        // Parallel lines kx * x + ky * y = integer: 0 on a line, 1 halfway between.
+        case STRIPE: {
+          float s = fra(x * (signed char)a[1] + y * (signed char)a[2]);
+          d[i] = 2 * mn(s, 1 - s);
+          break;
+        }
+        // n x n grid of dots: 0 at a dot's centre, 1 halfway to the next.
+        case DOTS: {
+          float u = fra(x * a[1]) - .5f, v = fra(y * a[1]) - .5f;
+          d[i] = 2 * sqr(u * u + v * v);
+          break;
+        }
       }
     }
   }
-  for (int i = 0; i < TP * 3; i++) alb[i / 3 * 4 + i % 3] = (u8)(sat(col[i]) * 255);
+  for (int i = 0; i < TP * 3; i++) {
+    float v = sat(col[i]), l = v * v / TP;  // v squared: close enough to sRGB decoding
+    u8 *n = nrm + i / 3 * 4;
+    alb[i / 3 * 4 + i % 3] = (u8)(v * 255);
+    mean[m][i % 3] += l * (1 - n[2] / 510.f);  // metal reflects half of it diffusely here
+    mean[m][3 + i % 3] += l * n[3] * (4 / 255.f);   // as room.frag: colour x emission x 4
+  }
 }
 
 // Material programs. Register use is noted in the comments.
 static const u8 materials[] = {
-  // 0 floor: 2x2 stone tiles with cracks and dirt
-  BRICK, 0, 2, 2, 3, 10, 0, 0,          // r0 tile shape
-  BRICK, 1, 2, 2, 3, 10, 0, 1,          // r1 tile id
-  NOISE, 2, 8, 5, 3,                    // r2 dirt
-  CELLS, 3, 6, 1, 7,                    // r3 cell edges
-  SB, 3, 3, S(7.9), B(-.1),             // r3 crack mask
-  MUL, 4, 0, 3,                         // r4 height
-  COLOR, 1, 70, 74, 80, 118, 120, 126,
-  SB, 5, 2, S(-.8), B(1.3), SHADE, 5,   // dirt
-  SB, 5, 4, S(.45), B(.55), SHADE, 5,   // dark grout and cracks
-  SB, 6, 2, S(-1), B(1), MUL, 6, 6, 4, GLOSS, 6,
+  // 0 deck: 1 m floor plates with a raised tread, worn to bare metal on top
+  BRICK, 0, 2, 2, 2, 5, 0, 0,           // r0 plate shape
+  BRICK, 1, 2, 2, 2, 5, 0, 1,           // r1 plate id
+  DOTS, 2, 24,
+  SB, 2, 2, S(-4), B(1.4), MUL, 2, 2, 0,   // r2 tread bumps inside the plates
+  NOISE, 3, 8, 5, 61,                   // r3 dirt
+  SB, 4, 2, S(.25), B(0), ADD, 4, 4, 0,    // r4 height
+  COLOR, 1, 66, 70, 76, 88, 92, 100,
+  PAINT, 2, 2, 130, 132, 136, 130, 132, 136,
+  SB, 5, 3, S(-1), B(1.45), SHADE, 5,
+  SB, 5, 0, S(.5), B(.5), SHADE, 5,     // dark seams
+  SB, 5, 3, S(-1.2), B(1.25), GLOSS, 5,
+  METAL, 2,
   NORMAL, 4, 24, END,
 
-  // 1 walls: offset bricks with grime
-  BRICK, 0, 4, 8, 3, 6, 128, 0,         // r0 brick shape
-  BRICK, 1, 4, 8, 3, 6, 128, 1,         // r1 brick id
-  NOISE, 2, 16, 5, 21,                  // r2 fine roughness
-  NOISE, 3, 4, 4, 22,                   // r3 grime
-  SB, 4, 2, S(.3), B(-.15), ADD, 4, 4, 0,  // r4 height
-  COLOR, 1, 115, 58, 42, 165, 96, 68,
-  SB, 5, 0, S(-1), B(1),                // r5 mortar mask
-  PAINT, 2, 5, 90, 88, 84, 130, 128, 122,
-  SB, 5, 3, S(.9), B(.35), SHADE, 5,
-  SB, 6, 0, S(.25), B(0), GLOSS, 6,
-  NORMAL, 4, 30, END,
+  // 1 wall panels: painted 1 m panels with a raised centre, some with vents
+  BRICK, 0, 2, 2, 3, 4, 0, 0,           // r0 panel seams
+  BRICK, 1, 2, 2, 3, 4, 0, 1,           // r1 panel id
+  BRICK, 2, 2, 2, 18, 8, 0, 0,          // r2 raised centre
+  STRIPE, 3, 0, 48,
+  SB, 3, 3, S(-8), B(3.9),              // r3 slots
+  SB, 4, 1, S(5), B(-4), SB, 4, 4, S(4), B(0), MUL, 4, 4, 2,  // r4 vents: id over 0.8, one in four
+  MUL, 5, 3, 4,                         // r5 vent openings
+  SB, 6, 0, S(.4), B(0), SB, 7, 2, S(.4), B(0), ADD, 6, 6, 7,
+  SB, 7, 0, S(0), B(0), MIX, 6, 6, 7, 5,   // r6 height, sunk at the openings
+  COLOR, 1, 140, 142, 140, 170, 172, 168,
+  PAINT, 5, 5, 20, 22, 24, 20, 22, 24,
+  NOISE, 7, 4, 5, 71, SB, 7, 7, S(-1.2), B(1.6), SHADE, 7,  // grime
+  SB, 7, 0, S(.5), B(.5), SHADE, 7,
+  SB, 7, 0, S(0), B(.45), GLOSS, 7,
+  NORMAL, 6, 20, END,
 
-  // 2 metal: ceiling panels and beams with rust
-  BRICK, 0, 2, 2, 2, 4, 0, 0,           // r0 panel shape
-  CELLS, 1, 10, 0, 31,                  // r1 rust spots
-  NOISE, 2, 8, 6, 32,
-  MUL, 3, 1, 2, SB, 3, 3, S(-3), B(1.2),  // r3 rust mask
-  COLOR, 2, 120, 126, 134, 170, 176, 184,
-  PAINT, 2, 3, 80, 42, 22, 150, 78, 36,
-  SB, 4, 0, S(.5), B(.5), SHADE, 4,
-  SB, 5, 3, S(-.9), B(.95), MUL, 5, 5, 0, GLOSS, 5,
-  SB, 5, 3, S(-1), B(1), METAL, 5,       // bare metal, rust is not
-  NORMAL, 0, 20, END,
+  // 2 dark metal: ribs, frames, fixtures; plates with rivets along the seams
+  BRICK, 0, 1, 2, 2, 4, 0, 0,           // r0 plates
+  BRICK, 1, 1, 2, 14, 1, 0, 0,          // r1 away from the seams
+  DOTS, 2, 16,
+  SB, 2, 2, S(-5), B(1.5),
+  SB, 3, 1, S(-1), B(1), MUL, 2, 2, 3, MUL, 2, 2, 0,  // r2 rivets
+  NOISE, 4, 32, 3, 81,                  // r4 grain
+  SB, 5, 2, S(.5), B(0), ADD, 5, 5, 0,  // r5 height
+  COLOR, 4, 62, 66, 72, 88, 92, 98,
+  SB, 6, 0, S(.6), B(.4), SHADE, 6,
+  SB, 6, 4, S(.8), B(.2), GLOSS, 6,
+  SB, 6, 0, S(0), B(.85), METAL, 6,
+  NORMAL, 5, 26, END,
 
-  // 3 concrete: pillars
-  NOISE, 0, 4, 7, 41,                   // r0 mottling
-  CELLS, 1, 5, 1, 42,
-  SB, 2, 1, S(7.9), B(0),               // r2 crack mask
-  NOISE, 3, 32, 3, 43,                  // r3 pores
-  SB, 4, 3, S(.3), B(.7), MUL, 4, 4, 2,  // r4 height
-  COLOR, 0, 100, 100, 96, 152, 150, 142,
-  SB, 5, 2, S(.5), B(.5), SHADE, 5,
-  SB, 6, 0, S(.3), B(.05), GLOSS, 6,
-  NORMAL, 4, 16, END,
+  // 3 pipe: steel with a joint every metre
+  STRIPE, 0, 2, 0,
+  SB, 1, 0, S(-12), B(1),               // r1 joints
+  NOISE, 2, 16, 4, 91,
+  COLOR, 2, 112, 116, 120, 150, 154, 158,
+  PAINT, 1, 1, 70, 72, 74, 70, 72, 74,
+  SB, 3, 2, S(.6), B(.3), GLOSS, 3,
+  SB, 3, 0, S(0), B(.9), METAL, 3,
+  NORMAL, 1, 10, END,
 
   // 4 light panel: bright diffuser in a dark frame
   BRICK, 0, 1, 1, 14, 18, 0, 0,
-  COLOR, 0, 50, 52, 56, 255, 246, 226,
+  COLOR, 0, 40, 42, 46, 235, 245, 255,
   EMIT, 0, SB, 1, 0, S(0), B(.5), GLOSS, 1,
   NORMAL, 0, 12, END,
 
-  // 5 crate: planks in a metal frame
+  // 5 cargo container: corrugated orange panel in a metal frame
   BRICK, 0, 1, 1, 22, 10, 0, 0,         // r0 inside of the frame
-  BRICK, 1, 1, 6, 2, 3, 0, 0,           // r1 planks
-  BRICK, 2, 1, 6, 2, 3, 0, 1,           // r2 plank id
-  NOISE, 3, 16, 5, 51,
-  SB, 5, 0, S(-1), B(1),                // r5 frame mask
-  SB, 6, 0, S(0), B(1),                 // r6 constant 1
-  SB, 7, 1, S(.7), B(0), MIX, 4, 7, 6, 5,  // r4 height
-  COLOR, 2, 104, 70, 38, 150, 104, 58,
-  PAINT, 3, 5, 62, 64, 68, 96, 98, 104,
-  SB, 7, 3, S(.6), B(.6), SHADE, 7,
-  SB, 7, 5, S(.6), B(.1), GLOSS, 7, METAL, 5,  // metal frame
-  NORMAL, 4, 35, END,
+  STRIPE, 1, 10, 0,                     // r1 corrugation
+  NOISE, 2, 8, 5, 101,                  // r2 wear
+  SB, 3, 0, S(-1), B(1),                // r3 frame mask
+  SB, 4, 1, S(.6), B(0), MUL, 4, 4, 0, ADD, 4, 4, 3,  // r4 height
+  COLOR, 2, 160, 70, 22, 196, 96, 30,
+  PAINT, 2, 3, 60, 62, 66, 84, 86, 90,
+  SB, 5, 2, S(-1.2), B(1.5), SHADE, 5,
+  SB, 5, 3, S(.3), B(.3), GLOSS, 5, METAL, 3,
+  NORMAL, 4, 30, END,
+
+  // 6 hazard stripes: yellow and black paint, worn through in places
+  STRIPE, 0, 4, 1,                      // diagonal on the 0.5 m floor edge
+  SB, 1, 0, S(8), B(-4),                // r1 stripes
+  NOISE, 2, 8, 5, 111,
+  SB, 3, 2, S(6), B(-3.7),              // r3 worn patches
+  COLOR, 1, 22, 22, 22, 210, 165, 20,
+  PAINT, 2, 3, 110, 112, 116, 130, 132, 136,
+  NOISE, 4, 32, 3, 112, SB, 5, 4, S(.5), B(.6), SHADE, 5,
+  SB, 5, 3, S(.5), B(.35), GLOSS, 5,
+  METAL, 3,
+  NORMAL, 3, 8, END,
+
+  // 7 light strip: LED segments in a dark housing, across the whole v range
+  STRIPE, 0, 0, 1,                      // r0 0 at the edges, 1 in the middle
+  SB, 1, 0, S(6), B(-2.4),
+  STRIPE, 2, 16, 0, SB, 2, 2, S(8), B(-.4), MUL, 1, 1, 2,  // r1 lit segments
+  COLOR, 1, 30, 32, 36, 120, 230, 255,
+  SB, 3, 1, S(.5), B(0), EMIT, 3,
+  SB, 3, 0, S(2), B(0), NORMAL, 3, 16,
+  SB, 4, 1, S(0), B(.6), GLOSS, 4, END,
 };
 
 // ---------------------------------------------------------------- geometry
 //
-// The room is built from boxes. Vertex: position, normal, uv, material layer.
+// Vertex: position, normal, uv, material layer. Boxes for objects; sweeps of
+// a cross-section along z for the corridor, its ribs and the pipes.
 
-#define MAXV 4096
+#define MAXV 32768
 #define VS 9
 static float verts[MAXV * VS];
 static int nv;
-static float solid[16][4];  // collision rectangles x0, z0, x1, z1
+static float solid[32][4];  // collision rectangles x0, z0, x1, z1
 static int nsolid;
 
-enum { INWARD = 1, FIT = 2, SOLID = 4 };
+static void vx(float *v, float x, float y, float z, float nx, float ny, float nz, float u, float w, int m) {
+  v[0] = x; v[1] = y; v[2] = z; v[3] = nx; v[4] = ny; v[5] = nz; v[6] = u; v[7] = w; v[8] = m;
+}
+
+// Two triangles, wound so that the side the first normal points to is the front.
+static void quad(float c[4][VS]) {
+  float e[2][3], s = 0;
+  for (int j = 0; j < 3; j++) e[0][j] = c[1][j] - c[0][j], e[1][j] = c[2][j] - c[0][j];
+  for (int j = 0; j < 3; j++) {
+    int a = (j + 1) % 3, b = (j + 2) % 3;
+    s += (e[0][a] * e[1][b] - e[0][b] * e[1][a]) * c[0][3 + j];
+  }
+  static const u8 tri[2][6] = {{0, 1, 2, 0, 2, 3}, {0, 3, 2, 0, 2, 1}};
+  for (int k = 0; k < 6; k++, nv++)
+    for (int j = 0; j < VS; j++) verts[nv * VS + j] = c[tri[s < 0][k]][j];
+}
+
+enum { FIT = 2, SOLID = 4 };
 
 // side/bottom/top are the material of the box's faces, -1 to leave a face out.
 static void box(float x0, float y0, float z0, float x1, float y1, float z1,
@@ -254,50 +320,297 @@ static void box(float x0, float y0, float z0, float x1, float y1, float z1,
     for (int s = 0; s < 2; s++) {
       int m = a != 1 ? side : s ? top : bottom;
       if (m < 0) continue;
-      int flip = s ^ !(flags & INWARD);  // 1 when the normal points to -axis
       int ua = (a + 1) % 3, va = (a + 2) % 3;
       int tu = a == 0 ? 2 : 0, tv = a == 1 ? 2 : 1;  // walls keep v vertical
-      float c[4][VS];
+      float c[4][VS], p[3], n[3] = {0, 0, 0};
+      n[a] = s ? 1 : -1;
       for (int k = 0; k < 4; k++) {
-        int q = flip ? (4 - k) & 3 : k;
-        float *v = c[k], p[3];
         p[a] = s ? hi[a] : lo[a];
-        p[ua] = q == 1 || q == 2 ? hi[ua] : lo[ua];
-        p[va] = q >= 2 ? hi[va] : lo[va];
-        for (int j = 0; j < 3; j++) { v[j] = p[j]; v[3 + j] = j == a ? (flip ? -1 : 1) : 0; }
-        v[6] = flags & FIT ? (p[tu] - lo[tu]) / (hi[tu] - lo[tu]) : p[tu] * .5f;
-        v[7] = flags & FIT ? (p[tv] - lo[tv]) / (hi[tv] - lo[tv]) : p[tv] * .5f;
-        v[8] = m;
+        p[ua] = k == 1 || k == 2 ? hi[ua] : lo[ua];
+        p[va] = k >= 2 ? hi[va] : lo[va];
+        vx(c[k], p[0], p[1], p[2], n[0], n[1], n[2],
+           flags & FIT ? (p[tu] - lo[tu]) / (hi[tu] - lo[tu]) : p[tu] * .5f,
+           flags & FIT ? (p[tv] - lo[tv]) / (hi[tv] - lo[tv]) : p[tv] * .5f, m);
       }
-      static const u8 tri[6] = {0, 1, 2, 0, 2, 3};
-      for (int k = 0; k < 6; k++, nv++)
-        for (int j = 0; j < VS; j++) verts[nv * VS + j] = c[tri[k]][j];
+      quad(c);
     }
 }
 
-#define RX 8.f   // room half width
-#define RZ 12.f  // room half length
-#define RH 4.5f  // room height
+// A cross-section in the xy plane: points with their normal and the material
+// of the strip they belong to. A strip is a run of points shaded smoothly
+// (an arc) or a straight segment; strips meet at hard edges.
+typedef struct { float x, y, nx, ny, v; int m, start; } Pt;
+static Pt pr[64];
+static int np;
 
-// Objects come before the room shell: drawn first, they fill the depth buffer,
-// and the GPU skips the hidden parts of the walls, floor and ceiling before
-// running the lighting shader on them.
+static void add(float x, float y, float nx, float ny, int m, int start) {
+  Pt *p = pr + np++;
+  p->x = x; p->y = y; p->nx = nx; p->ny = ny; p->m = m; p->start = start;
+}
+static float dist(Pt *a, Pt *b) {
+  float dx = b->x - a->x, dy = b->y - a->y;
+  return sqr(dx * dx + dy * dy);
+}
+// A straight strip. Normals point left of the direction of travel.
+static void line(float x0, float y0, float x1, float y1, int m) {
+  float dx = x1 - x0, dy = y1 - y0, l = sqr(dx * dx + dy * dy);
+  add(x0, y0, -dy / l, dx / l, m, 1);
+  add(x1, y1, -dy / l, dx / l, m, 0);
+}
+// An elliptical arc from angle a0 to a1 (counter-clockwise) in n steps.
+// s = 1: normals point inwards (the vault); s = -1: outwards (a pipe).
+static void arc(float cx, float cy, float rx, float ry, float a0, float a1, int n, int m, float s) {
+  for (int i = 0; i <= n; i++) {
+    float a = a0 + (a1 - a0) * i / n, c = cs(a), si = sn(a);
+    float nx = -ry * c, ny = -rx * si, l = sqr(nx * nx + ny * ny) * s;
+    add(cx + rx * c, cy + ry * si, nx / l, ny / l, m, i == 0);
+  }
+}
+
+// Sweeps the cross-section along z from z0 to z1, moved d metres along its
+// normals. With d != 0 it also closes the band between the cross-section and
+// the moved copy at both ends (a rib). Textures run 2 m per tile along z and
+// a whole number of tiles across each strip, so panel seams meet the edges.
+static void sweep(float z0, float z1, float d) {
+  for (int i = 0, j; i < np; i = j) {
+    float L = 0, s = 0;
+    for (j = i + 1; j < np && !pr[j].start; j++) L += dist(pr + j - 1, pr + j);
+    float k = mx(1, flo(L * .5f + .5f)) / L;
+    for (int q = i; q < j; q++) {
+      if (q > i) s += dist(pr + q - 1, pr + q);
+      pr[q].v = s * k;
+    }
+  }
+  for (int i = 0; i + 1 < np; i++) {
+    Pt *a = pr + i;
+    if (a[1].start) continue;
+    float c[4][VS];
+    for (int k = 0; k < 4; k++) {
+      Pt *p = a + (k == 1 || k == 2);
+      float z = k < 2 ? z0 : z1;
+      vx(c[k], p->x + p->nx * d, p->y + p->ny * d, z, p->nx, p->ny, 0, z * .5f, p->v, a->m);
+    }
+    quad(c);
+    for (int e = 0; d && e < 2; e++) {
+      for (int k = 0; k < 4; k++) {
+        Pt *p = a + (k == 1 || k == 2);
+        float o = k >= 2 ? d : 0, x = p->x + p->nx * o, y = p->y + p->ny * o;
+        vx(c[k], x, y, e ? z1 : z0, 0, 0, e ? 1 : -1, x * .5f, y * .5f, a->m);
+      }
+      quad(c);
+    }
+  }
+}
+
+#define FW 5.f    // half width of the floor
+#define RW 6.f    // half width between the walls
+#define WH 3.2f   // height where the vault starts
+#define VH 3.f    // rise of the vault
+#define RZ 12.f   // half length
+
+// Walls and vault without the floor: the corridor's shape above the kick plates.
+static void upper(int m, int strip) {
+  line(RW, strip ? 1.12f : 1, RW, WH, m);
+  arc(0, WH, RW, VH, 0, PI * .485f, 12, m, 1);
+  arc(0, WH, RW, VH, PI * .485f, PI * .515f, 1, strip ? 7 : m, 1);  // light strip
+  arc(0, WH, RW, VH, PI * .515f, PI, 12, m, 1);
+  line(-RW, WH, -RW, strip ? 1.12f : 1, m);
+}
+
+// Planes of the corridor's (convex) cross-section for the bounce-light bake:
+// a point, the inward normal, the material and the segment's length.
+static float pl[48][6];
+static int npl;
+
+static void lpos(int i, float *L) { L[0] = i & 1 ? 3 : -3; L[1] = 4.38f; L[2] = i & 2 ? 4 : -4; }
+
+// Objects come before the corridor shell: drawn first, they fill the depth
+// buffer, and the GPU skips the hidden parts of the shell before running the
+// lighting shader on them.
 static void build(void) {
-  for (int i = -1; i <= 1; i++) {
+  for (int i = -1; i <= 1; i++) {  // ribs on buttresses
     float z = i * 8.f;
-    box(-RX, 0, z - .5f, -RX + .9f, RH, z + .5f, 3, -1, -1, SOLID);  // pillars
-    box(RX - .9f, 0, z - .5f, RX, RH, z + .5f, 3, -1, -1, SOLID);
-    box(-RX, RH - .55f, z - .3f, RX, RH, z + .3f, 2, 2, -1, 0);      // beam
+    np = 0;
+    upper(2, 0);
+    sweep(z - .3f, z + .3f, .35f);
+    box(FW - .4f, 0, z - .3f, RW, 1.2f, z + .3f, 2, -1, 2, SOLID);
+    box(-RW, 0, z - .3f, -FW + .4f, 1.2f, z + .3f, 2, -1, 2, SOLID);
   }
-  for (int i = 0; i < 4; i++) {  // light fixtures
-    float x = i & 1 ? 3 : -3, z = i & 2 ? 4 : -4;
-    box(x - .7f, RH - .1f, z - .35f, x + .7f, RH, z + .35f, 2, 4, -1, FIT);
+  for (int i = 0; i < 4; i++) {  // light fixtures, hung from the vault
+    float L[3];
+    lpos(i, L);
+    float x = L[0], z = L[2];
+    box(x - .7f, 4.4f, z - .35f, x + .7f, 4.5f, z + .35f, 2, 4, 2, FIT);
+    box(x - .6f, 4.5f, z - .03f, x - .54f, 6.3f, z + .03f, 2, -1, -1, 0);
+    box(x + .54f, 4.5f, z - .03f, x + .6f, 6.3f, z + .03f, 2, -1, -1, 0);
   }
-  box(2, 0, -7, 3.2f, 1.2f, -5.8f, 5, -1, 5, FIT | SOLID);  // crates
+  static const float pipes[][3] = {
+    {5.62f, 2.95f, .2f}, {5.66f, 2.45f, .12f}, {5.55f, 3.5f, .14f},
+    {-5.6f, 2.8f, .16f}, {-5.58f, 3.3f, .16f}, {-5.2f, .55f, .18f},
+  };
+  for (int i = 0; i < 6; i++) {
+    const float *p = pipes[i];
+    np = 0;
+    arc(p[0], p[1], p[2], p[2], 0, 2 * PI, 10, 3, -1);
+    sweep(-RZ, RZ, 0);
+  }
+  for (int i = 0; i < 6; i++) {  // pipe brackets, between the ribs
+    float z = i * 4 - 10.f;
+    box(5.3f, 2.2f, z - .05f, RW, 3.75f, z + .05f, 2, 2, 2, 0);
+    box(-RW, 2.55f, z - .05f, -5.3f, 3.55f, z + .05f, 2, 2, 2, 0);
+    box(-5.35f, 0, z - .05f, -5.05f, .4f, z + .05f, 2, -1, 2, 0);
+  }
+  for (int e = -1; e <= 1; e += 2) {  // doors at both ends
+    float a = e * RZ;
+    box(-1.9f, 0, mn(a, e * (RZ - .15f)), 1.9f, 4.1f, mx(a, e * (RZ - .15f)), 6, -1, 6, 0);
+    box(-1.5f, 0, mn(a, e * (RZ - .25f)), 1.5f, 3.7f, mx(a, e * (RZ - .25f)), 2, -1, 2, FIT);
+    box(-.7f, 4.25f, mn(a, e * (RZ - .08f)), .7f, 4.4f, mx(a, e * (RZ - .08f)), 7, 7, 7, FIT);
+  }
+  box(2, 0, -7, 3.2f, 1.2f, -5.8f, 5, -1, 5, FIT | SOLID);  // cargo
   box(-4, 0, 6, -2.8f, 1.2f, 7.2f, 5, -1, 5, FIT | SOLID);
   box(-3.85f, 1.2f, 6.15f, -2.95f, 2.1f, 7.05f, 5, -1, 5, FIT);
-  box(4.5f, 0, 8, 5.5f, 1, 9, 5, -1, 5, FIT | SOLID);
-  box(-RX, 0, -RZ, RX, RH, RZ, 1, 0, 2, INWARD);  // room shell
+  box(3.3f, 0, 8.6f, 4.3f, 1, 9.6f, 5, -1, 5, FIT | SOLID);
+
+  // The corridor shell, counter-clockwise seen from +z, so normals point in.
+  np = 0;
+  line(-FW, 0, -FW + .5f, 0, 6);
+  line(-FW + .5f, 0, FW - .5f, 0, 0);
+  line(FW - .5f, 0, FW, 0, 6);
+  line(FW, 0, RW, 1, 2);
+  line(RW, 1, RW, 1.12f, 7);
+  upper(1, 1);
+  line(-RW, 1.12f, -RW, 1, 7);
+  line(-RW, 1, -FW, 0, 2);
+  sweep(-RZ, RZ, 0);
+  for (int i = 0; i + 1 < np; i++) {
+    Pt *a = pr + i;
+    float c[4][VS], dx = a[1].x - a->x, dy = a[1].y - a->y, l = sqr(dx * dx + dy * dy);
+    for (int e = -1; e <= 1; e += 2) {  // end walls: a fan around the middle
+      for (int k = 0; k < 4; k++) {
+        float x = k == 0 ? a->x : k == 1 ? a[1].x : 0, y = k == 0 ? a->y : k == 1 ? a[1].y : 2.5f;
+        vx(c[k], x, y, e * RZ, 0, 0, -e, x * .5f, y * .5f, 1);
+      }
+      if (!a[1].start) quad(c);
+    }
+    if (a[1].start || l < 1e-3f) continue;
+    float *p = pl[npl++];
+    p[0] = a->x; p[1] = a->y; p[2] = -dy / l; p[3] = dx / l; p[4] = a->m; p[5] = l;
+  }
+}
+
+// ---------------------------------------------------------------- bounce light
+//
+// An irradiance volume: a grid of probes, each storing the light that arrives
+// from all directions as linear spherical harmonics, per colour channel: a
+// constant and a gradient, so the cosine-weighted light from direction n is
+// a + b.n. room.frag blends the eight probes around a point (one trilinear
+// lookup per channel) and evaluates them for the normal and the reflection.
+// The bake casts rays from each probe to the corridor's walls, which are
+// convex, so a ray's hit is the nearest of the shell's planes. What a wall
+// sends back is its material's mean colour times the light arriving there:
+// direct light from the panels, and (after the first pass) the bounce light
+// of the previous pass. Small objects are left out of the bake.
+
+#define GX 9
+#define GY 6
+#define GZ 13
+#define RAYS 128
+static float probe[GZ][GY][3 * GX][4], prev[GZ][GY][3 * GX][4];
+static const float org[3] = {-6, .3f, -12}, stp[3] = {1.5f, 1.18f, 2};
+static const int cnt[3] = {GX, GY, GZ};
+static const float lcol[3] = {1, .9f, .76f};  // light colour; times LI and pi in the shader's units
+#define LI 12.f
+
+// Direct light from the four panels at point h with normal n, as room.frag
+// computes it, without shadows.
+static float direct(const float *h, const float *n) {
+  float s = 0;
+  for (int i = 0; i < 4; i++) {
+    float L[3], l[3], d = 0, nl = 0;
+    lpos(i, L);
+    for (int k = 0; k < 3; k++) l[k] = L[k] - h[k], d += l[k] * l[k];
+    float d2 = d, r = d2 / 225;
+    d = sqr(d);
+    for (int k = 0; k < 3; k++) nl += n[k] * l[k] / d;
+    float w = sat(1 - r * r);
+    s += w * w / (d2 + 1) * mx(l[1] / d, 0) * mx(nl, 0);
+  }
+  return s;
+}
+
+// Adds the bounce light of the previous pass at point p for normal n.
+static void cube(const float *p, const float *n, float *out) {
+  float g[3];
+  int i0[3];
+  for (int k = 0; k < 3; k++) {
+    g[k] = mx(0, mn((p[k] - org[k]) / stp[k], cnt[k] - 1.001f));
+    i0[k] = (int)g[k];
+    g[k] -= i0[k];
+  }
+  for (int c = 0; c < 8; c++) {
+    float w = 1;
+    int q[3];
+    for (int k = 0; k < 3; k++) {
+      int b = c >> k & 1;
+      w *= b ? g[k] : 1 - g[k];
+      q[k] = i0[k] + b;
+    }
+    for (int j = 0; j < 3; j++) {
+      float *t = prev[q[2]][q[1]][j * GX + q[0]];
+      out[j] += w * (t[0] + t[1] * n[0] + t[2] * n[1] + t[3] * n[2]);
+    }
+  }
+}
+
+static void gather(int bounce) {
+  for (int iz = 0; iz < GZ; iz++)
+    for (int iy = 0; iy < GY; iy++)
+      for (int ix = 0; ix < GX; ix++) {
+        // The probe, pushed 0.5 m inside the walls if the grid point is not:
+        // closer to a wall, a nearby light strip would dominate it.
+        float p[3] = {org[0] + ix * stp[0], org[1] + iy * stp[1], org[2] + iz * stp[2]};
+        for (int it = 0; it < 2; it++)
+          for (int j = 0; j < npl; j++) {
+            float *P = pl[j], e = (p[0] - P[0]) * P[2] + (p[1] - P[1]) * P[3];
+            if (e < .5f) p[0] += P[2] * (.5f - e), p[1] += P[3] * (.5f - e);
+          }
+        p[2] = mx(-RZ + .5f, mn(RZ - .5f, p[2]));
+        float acc[3][4] = {{0}};
+        for (int r = 0; r < RAYS; r++) {  // Fibonacci sphere
+          float d[3], y = 1 - (2 * r + 1.f) / RAYS, s = sqr(1 - y * y), ph = r * 2.39996f;
+          d[0] = cs(ph) * s; d[1] = y; d[2] = sn(ph) * s;
+          float t = d[2] ? (d[2] > 0 ? RZ - p[2] : -RZ - p[2]) / d[2] : 99, n[3] = {0, 0, d[2] > 0 ? -1 : 1};
+          int m = 1;
+          for (int j = 0; j < npl; j++) {
+            float *P = pl[j], dn = d[0] * P[2] + d[1] * P[3];
+            if (dn > -1e-6f) continue;
+            float tj = ((p[0] - P[0]) * P[2] + (p[1] - P[1]) * P[3]) / -dn;
+            // Strips in one plane (floor, wall and light strip) tie: take the
+            // one whose segment holds the hit.
+            float s = (p[0] + d[0] * tj - P[0]) * P[3] - (p[1] + d[1] * tj - P[1]) * P[2];
+            if (tj < t - 1e-4f || (tj < t + 1e-4f && s >= 0 && s <= P[5]))
+              t = tj, n[0] = P[2], n[1] = P[3], n[2] = 0, m = (int)P[4];
+          }
+          float h[3], e[3] = {0, 0, 0};
+          for (int k = 0; k < 3; k++) h[k] = p[k] + d[k] * t;
+          float k = direct(h, n) * LI;
+          if (bounce) cube(h, n, e);
+          for (int j = 0; j < 3; j++) {
+            float L = mean[m][j] * (k * lcol[j] + e[j]) + mean[m][3 + j];
+            acc[j][0] += L;
+            for (int a = 0; a < 3; a++) acc[j][a + 1] += L * d[a];
+          }
+        }
+        // Mean radiance, and twice the mean of radiance times direction: the
+        // cosine lobe's response to the constant and linear terms. The
+        // gradient is shortened where it would make a + b.n negative.
+        for (int j = 0; j < 3; j++) {
+          float *a = acc[j], b = 0;
+          for (int k = 1; k < 4; k++) a[k] *= 2, b += a[k] * a[k];
+          b = mn(1, a[0] / mx(sqr(b), 1e-9f));
+          for (int k = 0; k < 4; k++) probe[iz][iy][j * GX + ix][k] = a[k] * (k ? b : 1) / RAYS;
+        }
+      }
 }
 
 // ---------------------------------------------------------------- player and frame
@@ -329,12 +642,16 @@ EXPORT(init) int init(void) {
     p++;
   }
   build();
+  for (int b = 0; b < 3; b++) {  // direct light, then two bounces
+    __builtin_memcpy(prev, probe, sizeof probe);
+    gather(b);
+  }
   return nv;
 }
 
-// 0: albedo layers, 1: normal layers, 2: vertices, 3: frame data
+// 0: albedo layers, 1: normal layers, 2: vertices, 3: frame data, 4: probes
 EXPORT(ptr) void *ptr(int i) {
-  void *a[] = {albedo, normals, verts, fr};
+  void *a[] = {albedo, normals, verts, fr, probe};
   return a[i];
 }
 
@@ -347,8 +664,8 @@ EXPORT(frame) float *frame(float dt, float strafe, float fwd, float dyaw, float 
   pitch = mx(-1.5f, mn(1.5f, pitch - dpitch));
   float sy = sn(yaw), cy = cs(yaw), sp = sn(pitch), cp = cs(pitch);
   float l = strafe * strafe + fwd * fwd, k = 4.5f * dt / (l > 1 ? sqr(l) : 1);
-  move(&px, (cy * strafe + sy * fwd) * k, 0, RX);
-  move(&pz, (sy * strafe - cy * fwd) * k, 1, RZ);
+  move(&px, (cy * strafe + sy * fwd) * k, 0, FW);
+  move(&pz, (sy * strafe - cy * fwd) * k, 1, RZ - .25f);
 
   float ex = px, ey = 1.65f, ez = pz;
   float fx = sy * cp, fy = sp, fz = -cy * cp;     // forward
@@ -365,12 +682,13 @@ EXPORT(frame) float *frame(float dt, float strafe, float fwd, float dyaw, float 
 
   for (int i = 0; i < 4; i++) {
     float *L = fr + 20 + i * 4, *C = fr + 36 + i * 4;
-    L[0] = i & 1 ? 3 : -3; L[1] = RH - .12f; L[2] = i & 2 ? 4 : -4; L[3] = 15;
+    lpos(i, L);
+    L[3] = 15;
     // A failing tube: steady for a while, then a burst of flicker in which
     // it goes dark, panel and light together (C[3] dims the panel's glow).
     float b = i == 3 && rnd((int)(t * 1.5f), 1, 5) > .6f && rnd((int)(t * 15), 0, 5) > .5f ? 0 : 1;
-    float k = 12 * b;  // the shader's light colours include the factor pi (ADR-0005)
-    C[0] = k; C[1] = k * .86f; C[2] = k * .68f; C[3] = b;
+    for (int j = 0; j < 3; j++) C[j] = LI * lcol[j] * b;  // includes the factor pi (ADR-0005)
+    C[3] = b;
   }
   return fr;
 }
