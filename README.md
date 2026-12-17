@@ -5,7 +5,7 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.2.3-alpha, Phase 0:** one generated, lit room to walk around in. It measures what the engine
+**Version 0.3.0-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
 floor costs before any content is planned.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
@@ -18,15 +18,18 @@ floor costs before any content is planned.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 689 | 689 |
-| JS + shaders | 6,137 | 3,107 |
-| wasm | 5,875 | 3,165 |
-| Payload (JS + wasm together) | 12,015 | 6,718 |
-| **dist/index.html** | | **7,407 (7.5% of the budget)** |
+| JS + shaders | 6,528 | 3,212 |
+| wasm | 11,630 | 6,068 |
+| Payload (JS + wasm together) | 18,161 | 9,866 |
+| **dist/index.html** | | **10,555 (10.7% of the budget)** |
 
-What Phase 0 generates: six 256 x 256 materials (stone floor tiles, bricks, rusty metal,
-concrete, light panels, crates), each with colour, gloss, metalness, a normal map and emission, plus
-510 vertices of room geometry. All six material programs together are 381 bytes
-before compression. Four ceiling lights cast real-time shadows.
+What Phase 0 generates: eight 256 x 256 materials (deck plates, wall panels, riveted dark
+metal, pipe steel, light panels, cargo containers, hazard stripes, light strips), each with
+colour, gloss, metalness, a normal map and emission. All eight material programs together are
+556 bytes before compression. The corridor is 3,870 vertices: a vaulted cross-section swept along
+its length, with ribs, pipes, hanging lights, doors and cargo. Four lights cast real-time
+shadows, and bounce light is baked into a grid of probes at load
+([ADR-0008](docs/adr/0008-baked-bounce-light.md)).
 
 ## Versions
 
