@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.18-alpha
+
+- Add two recessed service panels with stepped frames and three or five steel fins
+  on opposite corridor walls (+648 vertices).
+- 14,855 bytes of the 98,304-byte budget (+385).
+
 ## 0.3.17-alpha
 
 - Reuse the detail tile at half frequency for larger scores on painted metal, with

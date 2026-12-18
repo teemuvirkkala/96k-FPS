@@ -219,6 +219,12 @@ rectangles and contact footprints are unchanged. Crates use 2 cm, the buttresses
 pipe brackets, door frames and the light fixtures stay square. Each chamfered box adds
 36 vertices (3,870 to 4,230 in all).
 
+In 0.3.18-alpha, two 96 × 68 cm service panels bring the corridor to 4,878 vertices.
+The frames project 18 cm at (x, z) = (6, 4) and (−6, −4). Three or five steel fins
+sit between the frame and a recessed plate. These cuboids cast shadows and use the
+usual 2 m texture scale. They sit above the strip, outside the deck, so they add
+no collision rectangles or floor contacts.
+
 Since 0.3.7-alpha light colours come from a small palette in `src/lib.rs` (`LRGB`, linear
 RGB) that the lights, the bounce bake and the panel glow share through one lookup. All four
 fixtures are cool white (#D6E8FF). The palette also holds warm service white (#FFD6A3),
