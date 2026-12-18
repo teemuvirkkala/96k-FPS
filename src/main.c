@@ -275,9 +275,10 @@ static const u8 materials[] = {
   SB, 3, 0, S(0), B(.9), METAL, 3,
   NORMAL, 1, 10, END,
 
-  // 4 light panel: bright diffuser in a dark frame
+  // 4 light panel: bright diffuser in a dark frame; the shader tints the
+  // diffuser with its fixture's colour
   BRICK, 0, 1, 1, 14, 18, 0, 0,
-  COLOR, 0, 40, 42, 46, 235, 245, 255,
+  COLOR, 0, 40, 42, 46, 255, 255, 255,
   EMIT, 0, SB, 1, 0, S(0), B(.5), GLOSS, 1,
   NORMAL, 0, 12, END,
 
@@ -565,13 +566,18 @@ static void build(void) {
 static float probe[GZ][GY][3 * GX][4], prev[GZ][GY][3 * GX][4];
 static const float org[3] = {-6, .3f, -12}, stp[3] = {1.5f, 1.18f, 2};
 static const int cnt[3] = {GX, GY, GZ};
-static const float lcol[3] = {1, .9f, .76f};  // light colour; times LI and pi in the shader's units
-#define LI 12.f
+#define LI 12.f  // light intensity, times pi in the shader's units
 
-// Direct light from the four panels at point h with normal n, as room.frag
-// computes it, without shadows.
-static float direct(const float *h, const float *n) {
-  float s = 0;
+// Fixture colours, linear RGB: cool white overhead panels (#D6E8FF), a warm
+// service light (#FFD6A3) and the failing amber one (#FF8A24). Cyan is kept
+// for the strips and red for emergencies. frame() and the bake share them.
+static const float lrgb[3][3] = {{.672f, .807f, 1}, {1, .672f, .366f}, {1, .254f, .018f}};
+static const u8 tint[4] = {0, 1, 0, 2};
+static const float *lcol(int i) { return lrgb[tint[i]]; }
+
+// Adds the direct light from the four panels at point h with normal n to out,
+// as room.frag computes it, without shadows.
+static void direct(const float *h, const float *n, float *out) {
   for (int i = 0; i < 4; i++) {
     float L[3], l[3], d = 0, nl = 0;
     lpos(i, L);
@@ -579,10 +585,9 @@ static float direct(const float *h, const float *n) {
     float d2 = d, r = d2 / 225;
     d = sqr(d);
     for (int k = 0; k < 3; k++) nl += n[k] * l[k] / d;
-    float w = sat(1 - r * r);
-    s += w * w / (d2 + 1) * mx(l[1] / d, 0) * mx(nl, 0);
+    float w = sat(1 - r * r), s = LI * w * w / (d2 + 1) * mx(l[1] / d, 0) * mx(nl, 0);
+    for (int j = 0; j < 3; j++) out[j] += s * lcol(i)[j];
   }
-  return s;
 }
 
 // Adds the bounce light of the previous pass at point p for normal n.
@@ -640,10 +645,10 @@ static void gather(int bounce) {
           }
           float h[3], e[3] = {0, 0, 0};
           for (int k = 0; k < 3; k++) h[k] = p[k] + d[k] * t;
-          float k = direct(h, n) * LI;
+          direct(h, n, e);
           if (bounce) cube(h, n, e);
           for (int j = 0; j < 3; j++) {
-            float L = mean[m][j] * (k * lcol[j] + e[j]) + mean[m][3 + j];
+            float L = mean[m][j] * e[j] + mean[m][3 + j];
             acc[j][0] += L;
             for (int a = 0; a < 3; a++) acc[j][a + 1] += L * d[a];
           }
@@ -663,7 +668,7 @@ static void gather(int bounce) {
 // ---------------------------------------------------------------- player and frame
 
 static float px = 0, pz = 10, yaw, pitch, t;
-static float fr[52];  // view-projection, eye + time, 4 light positions, 4 light colours
+static float fr[52];  // view-projection, eye + time, 4 x (light position, radius), 4 light colours
 
 #define R .35f  // player radius
 
@@ -763,10 +768,10 @@ EXPORT(frame) float *frame(float dt, float strafe, float fwd, float dyaw, float 
     lpos(i, L);
     L[3] = 15;
     // A failing tube: steady for a while, then a burst of flicker in which
-    // it goes dark, panel and light together (C[3] dims the panel's glow).
+    // it goes dark, panel and light together: room.frag also tints and dims
+    // the panel's glow with C.
     float b = i == 3 && rnd((int)(t * 1.5f), 1, 5) > .6f && rnd((int)(t * 15), 0, 5) > .5f ? 0 : 1;
-    for (int j = 0; j < 3; j++) C[j] = LI * lcol[j] * b;  // includes the factor pi (ADR-0005)
-    C[3] = b;
+    for (int j = 0; j < 3; j++) C[j] = LI * lcol(i)[j] * b;  // includes the factor pi (ADR-0005)
   }
   return fr;
 }

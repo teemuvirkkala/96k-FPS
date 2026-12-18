@@ -12,7 +12,7 @@ uniform sampler2DArray B;  // tangent-space normal x, y + metalness + emission
 uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
 uniform sampler3D I;       // bounce light: 9 x 6 x 13 probes, red, green and blue side by side along x
 uniform vec4 E;            // eye position, time
-uniform vec4 L[8];         // 4 x (light position, radius), 4 x (light colour times pi, panel brightness)
+uniform vec4 L[8];         // 4 x (light position, radius), 4 x light colour times pi (w unused)
 out vec4 o;
 
 void main() {
@@ -79,11 +79,13 @@ void main() {
   for (int i = 0; i < 3; i++) sh[i] = texture(I, (pg + vec3(i * 9, 0, 0)) / vec3(27, 6, 13));
   vec3 c = cd * max(vec4(1, n) * sh, 0.) + (f0 * g.x + g.y) * max(vec4(1, reflect(-v, n)) * sh, 0.);
 
-  float em = 1.;  // brightness of the panel this pixel belongs to
+  vec3 em = vec3(1);  // colour and brightness of the panel this pixel belongs to
   for (int i = 0; i < 4; i++) {
     vec3 l = L[i].xyz - P;
     float d = length(l), z = l.y;
-    if (d < 1.) em = L[i + 4].a;  // a panel is within 0.8 m of its light
+    // A panel is within 0.8 m of its light. Its colour is main.c's LI times
+    // the fixture's colour times its brightness: divide out LI only.
+    if (d < 1.) em = L[i + 4].rgb / 12.;
     l /= d;
     float nl = max(dot(n, l), 0.);
     // Smooth cut-off at the light's radius. The panels face down and emit
@@ -108,7 +110,10 @@ void main() {
     // GGX distribution times pi, and Hammon's height-correlated Smith visibility.
     c += L[i + 4].rgb * f * (cd + F * a2 / (x * x) * .5 / mix(2. * nl * nv, nl + nv, al));
   }
-  c += a.rgb * b.a * 4. * em;
+  // The glow is tinted by the colour squared: it is far brighter than the
+  // pool it casts, and tone mapping would wash amber out to pale yellow.
+  // Brightness is 0 or 1, so squaring does not dim it twice.
+  c += a.rgb * b.a * 4. * em * em;
   c *= 1.8;  // exposure
   c = clamp(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0., 1.);  // ACES fit (Narkowicz)
   o = vec4(pow(c, vec3(1. / 2.2)), 1);
