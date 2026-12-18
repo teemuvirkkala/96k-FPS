@@ -15,9 +15,9 @@ const jsLength = raw[0] | raw[1] << 8 | raw[2] << 16;
 const wasm = raw.subarray(3 + jsLength);
 const load = () => new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).exports;
 
-// SHA-256 of the generated textures, vertices and bounce light. Content changes on purpose
+// SHA-256 of the generated textures, vertices, bounce light and contact map. Content changes on purpose
 // change it: update the value with the one this test prints.
-const GOLDEN = 'f230d6e18dc29548f37fbf6f0318a04001370c364e83cbedcf5796ee70bd5856';
+const GOLDEN = 'c58c4fc4162a6781973a7d4a8e46f3d3ac1e71b15ace5a4efb7ca34aad2f7b1a';
 
 test('the page fits in 96 KiB', () => {
   assert.ok(html.length <= BUDGET, `${html.length} bytes`);
@@ -38,6 +38,7 @@ test('generation gives the same bytes every time', () => {
         .update(mem.subarray(e.ptr(5), e.ptr(5) + 256 * 256 * 4))
         .update(mem.subarray(e.ptr(2), e.ptr(2) + nv * 9 * 4))
         .update(mem.subarray(e.ptr(4), e.ptr(4) + 27 * 6 * 13 * 4 * 4))
+        .update(mem.subarray(e.ptr(6), e.ptr(6) + 256 * 512 * 4))
         .digest('hex');
   });
   assert.equal(hashes[0], hashes[1]);
@@ -58,4 +59,24 @@ test('the player stays in the corridor and out of buttresses and cargo', () => {
     }
   }
   assert.ok(f.slice(0, 52).every(Number.isFinite));
+});
+
+test('the contact map is dark only at contacts', () => {
+  const e = load();
+  e.init();
+  const map = new Uint8Array(e.memory.buffer, e.ptr(6), 256 * 512 * 4);
+  // Texel at (x, z) in metres, decoded as room.frag does.
+  const at = (x, z) => {
+    const i = 4 * (Math.floor((x + 6.4) / .05) + 256 * Math.floor((z + 12.8) / .05));
+    return {floor: map[i] / 255 * .64 - .32, box: map[i + 1] / 255 * .64 - .32, height: map[i + 2] / 100};
+  };
+  const near = (a, b) => Math.abs(a - b) < .005;
+  assert.ok(near(at(1.97, -6.4).floor, .025), 'floor beside a crate');
+  assert.ok(near(at(0, 0).floor, .32), 'open floor');
+  assert.ok(near(at(4.97, 3).floor, .025), 'floor at the kick plate');
+  assert.ok(at(2.6, -6.4).floor < 0, 'under a crate');
+  assert.ok(near(at(-3.88, 6.6).box, .025), 'lower crate beside the one on top');
+  assert.ok(at(-3.4, 6.6).box < 0 && near(at(-3.4, 6.6).height, 2.1), 'top of the stack');
+  assert.ok(near(at(-3.95, 6.6).height, 1.2) && near(at(-1, 6.6).height, 0), 'surface heights');
+  assert.ok(near(at(2.6, -6.4).box, .32), 'nothing stands on a lone crate');
 });

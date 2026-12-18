@@ -2,6 +2,20 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.6-alpha
+
+Contact darkening where crates, buttresses, ribs and walls meet the surface below them.
+
+- A 256 x 512 top-down contact map (5 cm texels) is baked at load from box footprints and the
+  wall bases. `room.frag` scales the bounce light from 0.3 at a contact to 1 at 20 cm.
+  Emission and direct light with its shadows are unchanged
+  ([ADR-0010](docs/adr/0010-contact-map.md)).
+- Covers crate bases, the stacked crate on the one below it, buttresses, ribs, doors, and
+  the bases of the kick plates and end walls. Open deck is unchanged.
+- No new vertices. The map takes 512 KiB of wasm memory and 512 KiB on the GPU. In the CPU
+  renderer a frame takes about 5% longer (361 ms against 344 ms at 1280 x 720).
+- 12,283 bytes of the 98,304-byte budget (+528).
+
 ## 0.3.5-alpha
 
 Paint chips off raised edges.
