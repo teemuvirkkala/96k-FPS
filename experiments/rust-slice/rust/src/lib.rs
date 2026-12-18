@@ -53,7 +53,12 @@ fn rnd(x: i32, y: i32, s: u32) -> f32 {
     let h = hash((x as u32).wrapping_mul(0x9e3779b1) ^ hash((y as u32).wrapping_add(s.wrapping_mul(0x85ebca6b))));
     h as f32 * (1.0 / 4294967296.0)
 }
-fn wrap(i: i32, n: i32) -> i32 { ((i % n) + n) % n }
+fn wrap(i: i32, n: i32) -> i32 {
+    // SAFETY: n is a lattice size from a material program (1 to 255), doubled
+    // at most four times by noise's octaves.
+    unsafe { core::hint::assert_unchecked(n > 0) };
+    ((i % n) + n) % n
+}
 
 // ---------------------------------------------------------------- textures
 
@@ -62,23 +67,25 @@ const RECIPE_SIZE: f32 = 256.0; // Mortar, bevel and height units per tile.
 const TP: usize = TS * TS;
 const NMAT: usize = 8;
 
+type Texel = [u8; 4];
+
 struct State {
-    albedo: [u8; NMAT * TP * 4],
-    normals: [u8; NMAT * TP * 4],
+    albedo: [[Texel; TP]; NMAT],  // sRGB colour + gloss
+    normals: [[Texel; TP]; NMAT], // normal x and y + metalness + emission
     reg: [[f32; TP]; 8],
-    col: [f32; TP * 3],
+    col: [[f32; 3]; TP],
     // Per material, linear: average diffuse colour, average emitted light.
     mean: [[f32; 6]; NMAT],
-    detail: [u8; 256 * 256 * 4],
+    detail: [Texel; 256 * 256],
 }
 
 static mut STATE: State = State {
-    albedo: [0; NMAT * TP * 4],
-    normals: [0; NMAT * TP * 4],
+    albedo: [[[0; 4]; TP]; NMAT],
+    normals: [[[0; 4]; TP]; NMAT],
     reg: [[0.0; TP]; 8],
-    col: [0.0; TP * 3],
+    col: [[0.0; 3]; TP],
     mean: [[0.0; 6]; NMAT],
-    detail: [0; 256 * 256 * 4],
+    detail: [[0; 4]; 256 * 256],
 };
 
 const END: u8 = 0;
@@ -150,7 +157,8 @@ fn cells(x: f32, y: f32, n: i32, mode: i32, seed: u32) -> f32 {
 
 // Bricks/tiles: c columns, r rows, mortar and bevel in recipe units,
 // odd rows shifted by shift/256 of a brick. mode 0: shape, 1: brick id.
-fn brick(x: f32, y: f32, p: &[u8]) -> f32 {
+// p: the BRICK op's bytes after the destination register.
+fn brick(x: f32, y: f32, p: &[u8; 7]) -> f32 {
     let (c, r) = (p[0] as i32, p[1] as i32);
     let (mut u, v) = (x * c as f32, y * r as f32);
     let row = flo(v);
@@ -165,30 +173,34 @@ fn brick(x: f32, y: f32, p: &[u8]) -> f32 {
 
 const PARAM_COUNT: [u8; 18] = [0, 4, 4, 7, 3, 3, 4, 4, 7, 8, 1, 1, 1, 2, 1, 3, 2, 3];
 
-fn run(s: &mut State, m: usize, prog: &[u8]) {
-    s.col.fill(0.5);
-    let alb = &mut s.albedo[m * TP * 4..][..TP * 4];
-    let nrm = &mut s.normals[m * TP * 4..][..TP * 4];
+// Runs the material program that starts at MATERIALS[pc].
+fn run(s: &mut State, m: usize, mut pc: usize) {
+    s.col.fill([0.5; 3]);
+    let (alb, nrm, mean) = (&mut s.albedo[m], &mut s.normals[m], &mut s.mean[m]);
     for i in 0..TP {
-        alb[i * 4 + 3] = 0;
-        nrm[i * 4 + 2] = 0;
-        nrm[i * 4 + 3] = 0;
+        alb[i][3] = 0;
+        nrm[i][2] = 0;
+        nrm[i][3] = 0;
     }
     let reg = &mut s.reg;
-    let mut pc = 0;
-    while prog[pc] != END {
-        let op = prog[pc];
-        let a = &prog[pc + 1..];
-        // Register operands; the last op of a program may have fewer bytes.
-        let r = |k: usize| *a.get(k).unwrap_or(&0) as usize & 7;
+    while MATERIALS[pc] != END {
+        let op = MATERIALS[pc];
+        // The op's bytes, read past its end as zeros.
+        let mut a = [0u8; 8];
+        for k in 0..8 {
+            a[k] = *MATERIALS.get(pc + 1 + k).unwrap_or(&0);
+        }
+        let r = |k: usize| a[k] as usize & 7; // register operand
         let (d, r1, r2, r3) = (r(0), r(1), r(2), r(3));
+        let p = &[a[1], a[2], a[3], a[4], a[5], a[6], a[7]];
         for i in 0..TP {
             let (px, py) = (i % TS, i / TS);
             let (x, y) = ((px as f32 + 0.5) / TS as f32, (py as f32 + 0.5) / TS as f32);
+            let c = &mut s.col[i];
             match op {
                 NOISE => reg[d][i] = noise(x, y, a[1] as i32, a[2] as i32, a[3] as u32),
                 CELLS => reg[d][i] = cells(x, y, a[1] as i32, a[2] as i32, a[3] as u32),
-                BRICK => reg[d][i] = brick(x, y, &a[1..]),
+                BRICK => reg[d][i] = brick(x, y, p),
                 ADD => reg[d][i] = reg[r1][i] + reg[r2][i],
                 MUL => reg[d][i] = reg[r1][i] * reg[r2][i],
                 MIX => reg[d][i] = lerp(reg[r1][i], reg[r2][i], reg[r3][i]),
@@ -196,22 +208,21 @@ fn run(s: &mut State, m: usize, prog: &[u8]) {
                 // Towards the constant a[2] / 255 where the mask r1 is 1.
                 TO => reg[d][i] = lerp(reg[d][i], a[2] as f32 / 255.0, sat(reg[r1][i])),
                 COLOR | PAINT => {
-                    let k = &a[if op == PAINT { 2 } else { 1 }..];
+                    let k = if op == PAINT { 2 } else { 1 };
                     let t = sat(reg[d][i]);
                     let mask = if op == PAINT { sat(reg[r1][i]) } else { 1.0 };
                     for j in 0..3 {
-                        let c = &mut s.col[i * 3 + j];
-                        *c = lerp(*c, lerp(k[j] as f32, k[j + 3] as f32, t) / 255.0, mask);
+                        c[j] = lerp(c[j], lerp(a[k + j] as f32, a[k + j + 3] as f32, t) / 255.0, mask);
                     }
                 }
                 SHADE => {
                     for j in 0..3 {
-                        s.col[i * 3 + j] *= reg[d][i];
+                        c[j] *= reg[d][i];
                     }
                 }
-                GLOSS => alb[i * 4 + 3] = (sat(reg[d][i]) * 255.0) as u8,
-                EMIT => nrm[i * 4 + 3] = (sat(reg[d][i]) * 255.0) as u8,
-                METAL => nrm[i * 4 + 2] = (sat(reg[d][i]) * 255.0) as u8,
+                GLOSS => alb[i][3] = (sat(reg[d][i]) * 255.0) as u8,
+                EMIT => nrm[i][3] = (sat(reg[d][i]) * 255.0) as u8,
+                METAL => nrm[i][2] = (sat(reg[d][i]) * 255.0) as u8,
                 NORMAL => {
                     // A texel step shrinks as resolution rises. Keep the same slope per tile.
                     let k = a[1] as f32 / 8.0 * TS as f32 / RECIPE_SIZE;
@@ -220,8 +231,8 @@ fn run(s: &mut State, m: usize, prog: &[u8]) {
                     let dy = h[(py + 1) % TS * TS + px] - h[(py + TS - 1) % TS * TS + px];
                     let (nx, ny) = (-dx * k, -dy * k);
                     let l = 1.0 / sqr(nx * nx + ny * ny + 1.0);
-                    nrm[i * 4] = ((nx * l * 0.5 + 0.5) * 255.0) as u8;
-                    nrm[i * 4 + 1] = ((ny * l * 0.5 + 0.5) * 255.0) as u8;
+                    nrm[i][0] = ((nx * l * 0.5 + 0.5) * 255.0) as u8;
+                    nrm[i][1] = ((ny * l * 0.5 + 0.5) * 255.0) as u8;
                 }
                 // Parallel lines kx * x + ky * y = integer: 0 on a line, 1 halfway between.
                 STRIPE => {
@@ -239,13 +250,14 @@ fn run(s: &mut State, m: usize, prog: &[u8]) {
         }
         pc += PARAM_COUNT[op as usize] as usize + 1;
     }
-    for i in 0..TP * 3 {
-        let v = sat(s.col[i]);
-        let l = v * v / TP as f32; // v squared: close enough to sRGB decoding
-        let n = &nrm[i / 3 * 4..];
-        alb[i / 3 * 4 + i % 3] = (v * 255.0) as u8;
-        s.mean[m][i % 3] += l * (1.0 - n[2] as f32 / 510.0); // metal reflects half of it diffusely here
-        s.mean[m][3 + i % 3] += l * n[3] as f32 * (4.0 / 255.0); // as room.frag: colour x emission x 4
+    for i in 0..TP {
+        for j in 0..3 {
+            let v = sat(s.col[i][j]);
+            let l = v * v / TP as f32; // v squared: close enough to sRGB decoding
+            alb[i][j] = (v * 255.0) as u8;
+            mean[j] += l * (1.0 - nrm[i][2] as f32 / 510.0); // metal reflects half of it diffusely here
+            mean[3 + j] += l * nrm[i][3] as f32 * (4.0 / 255.0); // as room.frag: colour x emission x 4
+        }
     }
 }
 
@@ -410,11 +422,12 @@ fn make_detail(s: &mut State) {
     }
     for i in 0..65536 {
         let (x, y) = ((i % 256) as i32, (i / 256) as i32);
-        let d = &mut s.detail[4 * i..4 * i + 4];
-        d[0] = (255.0 * (0.5 + h[pixel(x - 1, y)] - h[pixel(x + 1, y)])) as u8;
-        d[1] = (255.0 * (0.5 + h[pixel(x, y - 1)] - h[pixel(x, y + 1)])) as u8;
-        d[2] = (255.0 * h[i]) as u8;
-        d[3] = 255;
+        s.detail[i] = [
+            (255.0 * (0.5 + h[pixel(x - 1, y)] - h[pixel(x + 1, y)])) as u8,
+            (255.0 * (0.5 + h[pixel(x, y - 1)] - h[pixel(x, y + 1)])) as u8,
+            (255.0 * h[i]) as u8,
+            255,
+        ];
     }
 }
 
@@ -425,7 +438,7 @@ pub extern "C" fn init() -> i32 {
     let s = unsafe { &mut *(&raw mut STATE) };
     let mut p = 0;
     for m in 0..NMAT {
-        run(s, m, &MATERIALS[p..]);
+        run(s, m, p);
         while MATERIALS[p] != END {
             p += PARAM_COUNT[MATERIALS[p] as usize] as usize + 1;
         }

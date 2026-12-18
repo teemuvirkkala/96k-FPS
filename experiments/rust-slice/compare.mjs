@@ -42,10 +42,13 @@ opt(cargoOut, out + 'rust.wasm');
 const TEX = 8 * 512 * 512 * 4, DETAIL = 256 * 256 * 4;
 const generate = (file, ptrs) => {
   const wasm = readFileSync(file);
-  const e = new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).exports;
-  const t0 = performance.now();
-  e.init();
-  const ms = performance.now() - t0;
+  let e, ms = Infinity;
+  for (let run = 0; run < 3; run++) {  // the fastest of three fresh instances
+    e = new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).exports;
+    const t0 = performance.now();
+    e.init();
+    ms = Math.min(ms, performance.now() - t0);
+  }
   const mem = new Uint8Array(e.memory.buffer);
   const part = (i, n) => mem.slice(e.ptr(ptrs[i]), e.ptr(ptrs[i]) + n);
   const tex = createHash('sha256').update(part(0, TEX)).update(part(1, TEX)).update(part(2, DETAIL)).digest('hex');
