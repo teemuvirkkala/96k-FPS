@@ -902,6 +902,32 @@ impl State {
         self.arc(0., WH, RW, VH, PI * 0.515, PI, 12, m, 1.);
         self.line(-RW, WH, -RW, h, m);
     }
+    // Wall-local depth grows into the room. Sink the backs into the wall
+    // and overlap the stepped rails so no exposed faces share a plane.
+    fn service_panel(&mut self, wall: f32, z: f32, fins: i32) {
+        let mut part = |depth: f32, y: f32, dz: f32, h: f32, half: f32, mat: i32| {
+            let front = wall * (RW - depth);
+            let back = wall * (RW + 0.02);
+            self.cuboid(
+                mn(front, back), y, z + dz - half,
+                mx(front, back), y + h, z + dz + half,
+                mat, mat, mat, 0,
+            );
+        };
+        part(0.04, 1.35, 0., 0.62, 0.42, 2); // recessed plate
+        for y in [1.32, 1.92] {
+            part(0.18, y, 0., 0.08, 0.48, 2);
+        }
+        for dz in [-0.42, 0.42] {
+            part(0.15, 1.38, dz, 0.56, 0.04, 2);
+        }
+        let pitch = 0.52 / fins as f32;
+        for i in 0..fins {
+            let y = 1.4 + (i as f32 + 0.3) * pitch;
+            part(0.12, y, 0., 0.4 * pitch, 0.39, 3);
+        }
+    }
+
     // Draw objects first so depth testing skips hidden shell fragments.
     fn build(&mut self) {
         for i in -1..=1 {
@@ -966,6 +992,9 @@ impl State {
                 0,
             );
         }
+        // Above the strip and outside the walkable deck. No floor contacts.
+        self.service_panel(1., 4., 5);
+        self.service_panel(-1., -4., 3);
         let pipes = [
             [5.62, 2.95, 0.2],
             [5.66, 2.45, 0.12],

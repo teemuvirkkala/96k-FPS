@@ -5,7 +5,7 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.3.17-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
+**Version 0.3.18-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
 floor costs before any content is planned.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
@@ -19,9 +19,9 @@ floor costs before any content is planned.
 |---|---:|---:|
 | HTML + boot script | 764 | 764 |
 | JS + shaders | 10,818 | 4,878 |
-| wasm | 15,071 | 8,041 |
-| Payload (JS + wasm together) | 25,892 | 13,706 |
-| **dist/index.html** | | **14,470 (14.7% of the budget)** |
+| wasm | 15,652 | 8,409 |
+| Payload (JS + wasm together) | 26,473 | 14,091 |
+| **dist/index.html** | | **14,855 (15.1% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -43,8 +43,8 @@ Both samples use trilinear filtering. The arrays add 8x anisotropic filtering
 ([ADR-0013](docs/adr/0013-texture-filtering.md)). The canvas uses up to 2 device pixels per CSS pixel.
 On the deck and walls the shader shuffles and mirrors whole
 1 m panels so the 2 m textures do not visibly repeat
-([ADR-0009](docs/adr/0009-panel-shuffle.md)). The corridor is 4,230 vertices: a vaulted cross-section swept along
-its length, with ribs, pipes, hanging lights, doors and cargo; crates and buttresses have
+([ADR-0009](docs/adr/0009-panel-shuffle.md)). The corridor is 4,878 vertices: a vaulted cross-section swept along
+its length, with ribs, pipes, framed vents, hanging lights, doors and cargo; crates and buttresses have
 chamfered vertical edges. Four lights cast real-time
 shadows in cool white from a shared colour palette, and bounce light is baked into a grid of probes at load
 ([ADR-0008](docs/adr/0008-baked-bounce-light.md)). Where crates, buttresses, ribs and walls
