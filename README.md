@@ -19,9 +19,9 @@ floor costs before any content is planned.
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
 | JS + shaders | 7,530 | 3,687 |
-| wasm | 12,488 | 6,429 |
-| Payload (JS + wasm together) | 20,021 | 10,749 |
-| **dist/index.html** | | **11,512 (11.7% of the budget)** |
+| wasm | 12,650 | 6,525 |
+| Payload (JS + wasm together) | 20,183 | 10,853 |
+| **dist/index.html** | | **11,616 (11.8% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -33,7 +33,9 @@ payload as text, which turns many of its bytes into two or three
 What Phase 0 generates: eight 512 x 512 materials (deck plates, wall panels, riveted dark
 metal, pipe steel, light panels, cargo containers, hazard stripes, light strips), each with
 colour, gloss, metalness, a normal map and emission. All eight material programs together are
-676 bytes before compression. A shared 256 x 256 detail texture adds grain, scratches and
+756 bytes before compression. Gloss is set from perceptual roughness and varies with wear,
+dust and oil: worn deck paint and polished steel are smoother, grime and dust are matte, and
+now and then the deck has a patch of fresh oil. A shared 256 x 256 detail texture adds grain, scratches and
 pitting to non-emissive materials. The canvas uses up to 2 device pixels per CSS pixel.
 On the deck and walls the shader shuffles and mirrors whole
 1 m panels so the 2 m textures do not visibly repeat

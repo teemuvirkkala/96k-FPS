@@ -154,11 +154,18 @@ shader, with a tone per panel and a broad wave, so the 2 m textures do not visib
 ([ADR-0009](../adr/0009-panel-shuffle.md)). Grime gathers in their seams and around the
 tread bumps, and the lowest wall panels are dirtier.
 
+Since 0.3.4-alpha gloss varies with wear, dust and oil. Material programs give perceptual
+roughness: `G(r)` in `src/main.c` gives the gloss byte that `room.frag` decodes, and the `TO`
+operator blends a register towards it where a mask is 1. The deck reuses its grime and bump
+masks (paint 0.60, worn 0.35, bare steel 0.22, grime 0.85, scarce oil 0.10); pipes get
+polished streaks, rough joints and dust on top. Pipes have no oil: their one 2 m tile repeats
+on all six pipes at the same places.
+
 Next, roughly in order of effect:
 
 1. **Grime by position:** dirt that gathers in corners and under pipes, from world position
-   in the shader, and ambient occlusion for objects. Then gloss that varies with wear, dust
-   and oil, and worn paint on raised edges, reusing the grime masks.
+   in the shader, and ambient occlusion for objects. Then worn paint on raised edges,
+   reusing the grime and gloss masks.
 2. **Haze and coloured accent lights.**
 3. **Bloom** on panels and light strips (Lighting, item 4).
 4. **Sweeps along any axis:** vertical pipes, curved corners, door frames.
