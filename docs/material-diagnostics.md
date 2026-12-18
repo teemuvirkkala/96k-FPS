@@ -34,13 +34,15 @@ between baseline and unlit to see what the shadows hide.
 | baseline, repeat | 512² generator, 8× AF on the two arrays, trilinear detail without AF, RGBA16F and bloom |
 | unlit | Sampled albedo with panel tint and detail, gamma encoded for viewing without lighting, haze, bloom, exposure or tone mapping |
 | roughness | Perceptual roughness `1 - 0.92 * gloss` from the sampled gloss and detail, before specular anti-aliasing, shown linearly without lighting or tone mapping |
-| no-detail | Zero micro slopes and height |
+| fine-only | Keep fine detail while disabling the intermediate slopes (0.3.16-alpha shading) |
+| no-detail | Zero both detail layers, including height |
 | linear, nearest | Base arrays and detail locked to mip zero, AF off, matching minification and magnification filters |
 | af16 | 16× AF on both arrays and detail |
 | bias | −0.5 mip bias on both arrays, including seam gradients scaled by 2⁻⁰·⁵ |
 | no-bloom | Zero bloom weight in the HDR composite |
 | 2x | 2560 × 1440 originals retained, Canvas 2D smoothed reduction to 1280 × 720 before cropping |
 | large | Separate 1024² generator build with eleven mip levels and unchanged recipe scale |
+| large-fine-only | Same 1024² build with only fine detail. Compare with fine-only to isolate base resolution, and baseline to compare the two approaches in [ADR-0014](adr/0014-material-detail.md). |
 
 ## Texture filtering and mip bias
 

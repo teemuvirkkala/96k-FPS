@@ -52,7 +52,13 @@ void main() {
   vec2 h = (b.xy * 2. - 1.) * w;
   // Sample before divergent branches. Keep both luminous materials clean.
   // A cargo face spans about 1 m, most other tiles span 2 m.
-  vec3 micro = texture(D, U * (M == 5. ? 4. : 8.)).rgb - .5;
+  float repeats = M == 5. ? 4. : 8.;
+  vec3 micro = texture(D, U * repeats).rgb - .5;
+  // Half-frequency scores stay continuous across shuffled panels. Stretch
+  // along pipe axes (U.x) and transform slopes back into the tangent frame.
+  vec2 scale = M == 3. ? vec2(.25, 1) : vec2(1);
+  vec2 mid = texture(D, (U * scale).yx * (repeats * .5) + vec2(.37, .13)).yx - .5;
+  micro.xy += mid * scale * (M == 0. ? .35 : .65);
   if (M == 4. || M == 7.) micro = vec3(0);
   a.rgb *= 1. + micro.z * .85;
   a.a = clamp(a.a + micro.z * .45, 0., 1.);
