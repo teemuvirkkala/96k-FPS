@@ -201,8 +201,10 @@ Next, roughly in order of effect:
 1. **Grime by position:** dirt that gathers in corners and under pipes, from world position
    in the shader, and ambient occlusion for objects. *Contact darkening at the feet of boxes
    and walls done in 0.3.6-alpha.*
-2. **Haze and coloured accent lights:** the palette is in place since 0.3.7-alpha; still to
-   do are haze and lights that use its warm, amber, cyan and red entries.
+2. **Haze and coloured accent lights:** the palette is in place since 0.3.7-alpha and a
+   distance haze since 0.3.10-alpha (exponential, 0.012 per metre, towards a dim blue-grey
+   before exposure). Still to do: lights that use the palette's warm, amber, cyan and red
+   entries.
 3. **Bloom** on panels and light strips (Lighting, item 4).
 4. **Sweeps along any axis:** vertical pipes, curved corners, door frames.
 

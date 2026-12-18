@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.10-alpha
+
+- Subtle distance haze: `room.frag` blends the lit colour towards a dim blue-grey
+  (linear 0.035, 0.045, 0.055) before exposure, by 1 - exp(-0.012 d): about 2% at 2 m,
+  13% at 12 m and 25% across the 24 m corridor. The far door and hazard stripes stay
+  readable.
+- 13,029 bytes of the 98,304-byte budget (+35).
+
 ## 0.3.9-alpha
 
 - Shorten the corridor lights’ reach to 12 m and dim two fixtures to separate

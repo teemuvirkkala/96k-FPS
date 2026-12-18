@@ -119,6 +119,9 @@ void main() {
     c += light.rgb * light.w * f * (cd + F * a2 / (x * x) * .5 / mix(2. * nl * nv, nl + nv, al));
   }
   c += a.rgb * b.a * 4. * em;
+  // Distance haze: a dim, desaturated blue-grey that takes a quarter of the
+  // colour at the far end of the 24 m corridor. Linear, before exposure.
+  c = mix(c, vec3(.035, .045, .055), 1. - exp(-.012 * length(E.xyz - P)));
   c *= 1.8;  // exposure
   c = clamp(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0., 1.);  // ACES fit (Narkowicz)
   o = vec4(pow(c, vec3(1. / 2.2)), 1);
