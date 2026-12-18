@@ -5,7 +5,7 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.3.6-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
+**Version 0.3.7-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
 floor costs before any content is planned.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
@@ -18,10 +18,10 @@ floor costs before any content is planned.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
-| JS + shaders | 7,543 | 3,694 |
-| wasm | 12,890 | 6,684 |
-| Payload (JS + wasm together) | 20,436 | 11,032 |
-| **dist/index.html** | | **11,795 (12.0% of the budget)** |
+| JS + shaders | 7,812 | 3,827 |
+| wasm | 13,777 | 7,054 |
+| Payload (JS + wasm together) | 21,592 | 11,557 |
+| **dist/index.html** | | **12,320 (12.5% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -43,7 +43,9 @@ On the deck and walls the shader shuffles and mirrors whole
 ([ADR-0009](docs/adr/0009-panel-shuffle.md)). The corridor is 3,870 vertices: a vaulted cross-section swept along
 its length, with ribs, pipes, hanging lights, doors and cargo. Four lights cast real-time
 shadows in cool white from a shared colour palette, and bounce light is baked into a grid of probes at load
-([ADR-0008](docs/adr/0008-baked-bounce-light.md)).
+([ADR-0008](docs/adr/0008-baked-bounce-light.md)). Where crates, buttresses, ribs and walls
+meet the surface below them, a contact map baked from their footprints darkens the bounce
+light within 20 cm ([ADR-0010](docs/adr/0010-contact-map.md)).
 
 ## Versions
 

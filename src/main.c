@@ -336,6 +336,13 @@ static float verts[MAXV * VS];
 static int nv;
 static float solid[32][4];  // collision rectangles x0, z0, x1, z1
 static int nsolid;
+static float feet[32][6];  // footprints that darken what they stand on: x0, y0, z0, x1, y1, z1
+static int nfeet;
+
+static void foot(float x0, float y0, float z0, float x1, float y1, float z1) {
+  float *f = feet[nfeet++];
+  f[0] = x0; f[1] = y0; f[2] = z0; f[3] = x1; f[4] = y1; f[5] = z1;
+}
 
 static void vx(float *v, float x, float y, float z, float nx, float ny, float nz, float u, float w, int m) {
   v[0] = x; v[1] = y; v[2] = z; v[3] = nx; v[4] = ny; v[5] = nz; v[6] = u; v[7] = w; v[8] = m;
@@ -354,7 +361,7 @@ static void quad(float c[4][VS]) {
     for (int j = 0; j < VS; j++) verts[nv * VS + j] = c[tri[s < 0][k]][j];
 }
 
-enum { FIT = 2, SOLID = 4 };
+enum { FIT = 2, SOLID = 4, REST = 8 };  // REST: stands on the surface below it
 
 // side/bottom/top are the material of the box's faces, -1 to leave a face out.
 static void box(float x0, float y0, float z0, float x1, float y1, float z1,
@@ -364,6 +371,7 @@ static void box(float x0, float y0, float z0, float x1, float y1, float z1,
     float *s = solid[nsolid++];
     s[0] = x0; s[1] = z0; s[2] = x1; s[3] = z1;
   }
+  if (flags & REST) foot(x0, y0, z0, x1, y1, z1);
   for (int a = 0; a < 3; a++)
     for (int s = 0; s < 2; s++) {
       int m = a != 1 ? side : s ? top : bottom;
@@ -481,8 +489,10 @@ static void build(void) {
     np = 0;
     upper(2, 0);
     sweep(z - .3f, z + .3f, .35f);
-    box(FW - .4f, 0, z - .3f, RW, 1.2f, z + .3f, 2, -1, 2, SOLID);
-    box(-RW, 0, z - .3f, -FW + .4f, 1.2f, z + .3f, 2, -1, 2, SOLID);
+    box(FW - .4f, 0, z - .3f, RW, 1.2f, z + .3f, 2, -1, 2, SOLID | REST);
+    box(-RW, 0, z - .3f, -FW + .4f, 1.2f, z + .3f, 2, -1, 2, SOLID | REST);
+    foot(RW - .35f, 1.2f, z - .3f, RW, 1.2f, z + .3f);  // the rib, on the buttress
+    foot(-RW, 1.2f, z - .3f, -RW + .35f, 1.2f, z + .3f);
   }
   for (int i = 0; i < 4; i++) {  // light fixtures, hung from the vault
     float L[3];
@@ -510,14 +520,14 @@ static void build(void) {
   }
   for (int e = -1; e <= 1; e += 2) {  // doors at both ends
     float a = e * RZ;
-    box(-1.9f, 0, mn(a, e * (RZ - .15f)), 1.9f, 4.1f, mx(a, e * (RZ - .15f)), 6, -1, 6, 0);
-    box(-1.5f, 0, mn(a, e * (RZ - .25f)), 1.5f, 3.7f, mx(a, e * (RZ - .25f)), 2, -1, 2, FIT);
+    box(-1.9f, 0, mn(a, e * (RZ - .15f)), 1.9f, 4.1f, mx(a, e * (RZ - .15f)), 6, -1, 6, REST);
+    box(-1.5f, 0, mn(a, e * (RZ - .25f)), 1.5f, 3.7f, mx(a, e * (RZ - .25f)), 2, -1, 2, FIT | REST);
     box(-.7f, 4.25f, mn(a, e * (RZ - .08f)), .7f, 4.4f, mx(a, e * (RZ - .08f)), 7, 7, 7, FIT);
   }
-  box(2, 0, -7, 3.2f, 1.2f, -5.8f, 5, -1, 5, FIT | SOLID);  // cargo
-  box(-4, 0, 6, -2.8f, 1.2f, 7.2f, 5, -1, 5, FIT | SOLID);
-  box(-3.85f, 1.2f, 6.15f, -2.95f, 2.1f, 7.05f, 5, -1, 5, FIT);
-  box(3.3f, 0, 8.6f, 4.3f, 1, 9.6f, 5, -1, 5, FIT | SOLID);
+  box(2, 0, -7, 3.2f, 1.2f, -5.8f, 5, -1, 5, FIT | SOLID | REST);  // cargo
+  box(-4, 0, 6, -2.8f, 1.2f, 7.2f, 5, -1, 5, FIT | SOLID | REST);
+  box(-3.85f, 1.2f, 6.15f, -2.95f, 2.1f, 7.05f, 5, -1, 5, FIT | REST);
+  box(3.3f, 0, 8.6f, 4.3f, 1, 9.6f, 5, -1, 5, FIT | SOLID | REST);
 
   // The corridor shell, counter-clockwise seen from +z, so normals point in.
   np = 0;
@@ -543,6 +553,41 @@ static void build(void) {
     if (a[1].start || l < 1e-3f) continue;
     float *p = pl[npl++];
     p[0] = a->x; p[1] = a->y; p[2] = -dy / l; p[3] = dx / l; p[4] = a->m; p[5] = l;
+  }
+}
+
+// ---------------------------------------------------------------- contact map
+//
+// Contact darkening, baked top-down over the corridor in 5 cm texels (texel
+// edges fall on the footprints' edges, which are on a 5 cm grid). room.frag
+// darkens the bounce light within 20 cm of a contact:
+//   r: signed distance to the nearest foot standing on the floor or to the
+//      base of a wall, negative inside: for faces turned up at the floor
+//   g: the same for feet standing on a box (a stacked crate, a rib): for faces
+//      turned up above the floor. A box's own top is inside its foot: unshaded.
+//   b: height of the surface there, in cm: for the other faces, which room.frag
+//      samples 5 cm out along the normal, onto the surface they stand on.
+// Signed distances (the union's is the minimum) interpolate through 0 exactly
+// at an edge, so the linear filter adds no halo.
+
+#define CW 256
+#define CH 512
+static u8 contact[CW * CH * 4];
+
+static void bake_contact(void) {
+  for (int i = 0; i < CW * CH; i++) {
+    float x = (i % CW + .5f) * .05f - 6.4f, z = (i / CW + .5f) * .05f - 12.8f;
+    float d[2] = {mn(FW - ab(x), RZ - ab(z)), 9}, top = 0;  // the walls' bases
+    for (int j = 0; j < nfeet; j++) {
+      float *f = feet[j], dx = mx(f[0] - x, x - f[3]), dz = mx(f[2] - z, z - f[5]), e = mx(dx, dz);
+      int k = f[1] > 0;
+      d[k] = mn(d[k], e < 0 ? e : sqr(mx(dx, 0) * mx(dx, 0) + mx(dz, 0) * mx(dz, 0)));
+      if (e < 0) top = mx(top, f[4]);
+    }
+    u8 *c = contact + i * 4;
+    for (int k = 0; k < 2; k++) c[k] = (u8)(sat((d[k] + .32f) / .64f) * 255 + .5f);
+    c[2] = (u8)(top * 100 + .5f);
+    c[3] = 255;
   }
 }
 
@@ -728,6 +773,7 @@ EXPORT(init) int init(void) {
   }
   make_detail();
   build();
+  bake_contact();
   for (int b = 0; b < 3; b++) {  // direct light, then two bounces
     __builtin_memcpy(prev, probe, sizeof probe);
     gather(b);
@@ -735,9 +781,10 @@ EXPORT(init) int init(void) {
   return nv;
 }
 
-// 0: albedo layers, 1: normal layers, 2: vertices, 3: frame data, 4: probes, 5: detail
+// 0: albedo layers, 1: normal layers, 2: vertices, 3: frame data, 4: probes, 5: detail,
+// 6: contact map
 EXPORT(ptr) void *ptr(int i) {
-  void *a[] = {albedo, normals, verts, fr, probe, detail};
+  void *a[] = {albedo, normals, verts, fr, probe, detail, contact};
   return a[i];
 }
 

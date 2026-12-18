@@ -11,6 +11,7 @@ uniform sampler2DArray A;  // albedo (sRGB) + gloss
 uniform sampler2DArray B;  // tangent-space normal x, y + metalness + emission
 uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
 uniform sampler3D I;       // bounce light: 9 x 6 x 13 probes, red, green and blue side by side along x
+uniform sampler2D C;       // contact map, top-down over x -6.4..6.4, z -12.8..12.8 (main.c)
 uniform vec4 E;            // eye position, time
 uniform vec4 L[8];         // 4 x (light position, radius), 4 x light colour times pi (w unused)
 out vec4 o;
@@ -78,6 +79,12 @@ void main() {
   mat3x4 sh;
   for (int i = 0; i < 3; i++) sh[i] = texture(I, (pg + vec3(i * 9, 0, 0)) / vec3(27, 6, 13));
   vec3 c = cd * max(vec4(1, n) * sh, 0.) + (f0 * g.x + g.y) * max(vec4(1, reflect(-v, n)) * sh, 0.);
+  // Contact darkening of the bounce light, strongest where a crate, buttress,
+  // rib or wall meets the surface. Faces turned up read the distance to the
+  // nearest contact, the others their height above the surface they stand on.
+  vec3 m = texture(C, (P.xz + N.xz * .05) / vec2(12.8, 25.6) + .5).rgb;
+  float y = N.y > .9 ? (P.y < .3 ? m.r : m.g) * .64 - .32 : P.y - m.b * 2.55;
+  if (y >= 0.) c *= mix(.3, 1., smoothstep(0., .2, y));
 
   vec3 em = vec3(1);  // colour and brightness of the panel this pixel belongs to
   for (int i = 0; i < 4; i++) {
