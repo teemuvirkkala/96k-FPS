@@ -10,6 +10,7 @@
 | [ADR-0006](0006-shadow-maps.md) | Real-time shadow maps for downward lights | Accepted, partly superseded by ADR-0007 |
 | [ADR-0007](0007-shadow-maps-on-demand.md) | Draw shadow maps only when the scene changes | Accepted |
 | [ADR-0008](0008-baked-bounce-light.md) | Bounce light baked into an irradiance volume | Accepted |
+| [ADR-0009](0009-panel-shuffle.md) | Shuffle wall and deck panels in the shader | Accepted |
 
 Add a new file `NNNN-short-name.md` for each decision and a row here. Supersede a
 decision with a new one instead of rewriting it.
