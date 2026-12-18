@@ -79,7 +79,8 @@ void main() {
   vec3 pg = clamp((P - vec3(-6, .3, -12)) / vec3(1.5, 1.18, 2), vec3(0), vec3(8, 5, 12)) + .5;
   mat3x4 sh;
   for (int i = 0; i < 3; i++) sh[i] = texture(I, (pg + vec3(i * 9, 0, 0)) / vec3(27, 6, 13));
-  vec3 c = cd * max(vec4(1, n) * sh, 0.) + (f0 * g.x + g.y) * max(vec4(1, reflect(-v, n)) * sh, 0.);
+  vec3 R = reflect(-v, n);
+  vec3 c = cd * max(vec4(1, n) * sh, 0.) + (f0 * g.x + g.y) * max(vec4(1, R) * sh, 0.);
   // Contact darkening of the bounce light, strongest where a crate, buttress,
   // rib or wall meets the surface. Faces turned up read the distance to the
   // nearest contact, the others their height above the surface they stand on.
@@ -111,13 +112,19 @@ void main() {
         sh += texture(S, vec4(-l.xz / l.y / 8. + .5 + (vec2(j & 1, j / 2) - .5) * .003, i, 1. - .1 / z));
       f *= sh * .25;
     }
-    vec3 w = normalize(l + v);
-    // The panel is not a point: widen the lobe with its apparent size.
-    float al = min(ar + .3 / d, 1.), a2 = al * al;
+    // The panel is a 1.2 x 0.6 m diffuser, not a point. Highlight towards the
+    // point on it nearest the reflected ray (Karis's representative point);
+    // rays that miss its plane take the nearest edge, so nothing pops.
+    // Diffuse light and shadows still come from the centre.
+    vec2 hp = clamp(R.xz * (z / max(R.y, .001)) - l.xz * d, -vec2(.6, .3), vec2(.6, .3));
+    vec3 w = normalize(normalize(l * d + vec3(hp.x, 0, hp.y)) + v);
+    // Keep the energy of the lobe widened by the panel's apparent size: the
+    // peak of al, the shape of ar. Clamp ar a little against fireflies.
+    float a1 = max(ar, .02), al = min(a1 + .2 / d, 1.), a2 = a1 * a1;
     float nh = max(dot(n, w), 0.), x = nh * nh * (a2 - 1.) + 1.;
     vec3 F = f0 + (1. - f0) * pow(1. - max(dot(v, w), 0.), 5.);
     // GGX distribution times pi, and Hammon's height-correlated Smith visibility.
-    c += light.rgb * light.w * f * (cd + F * a2 / (x * x) * .5 / mix(2. * nl * nv, nl + nv, al));
+    c += light.rgb * light.w * f * (cd + F * a2 * a2 / (al * al * x * x) * .5 / mix(2. * nl * nv, nl + nv, al));
   }
   c += a.rgb * b.a * 4. * em;
   // Distance haze: a dim, desaturated blue-grey that takes a quarter of the
