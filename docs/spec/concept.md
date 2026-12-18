@@ -161,11 +161,17 @@ masks (paint 0.60, worn 0.35, bare steel 0.22, grime 0.85, scarce oil 0.10); pip
 polished streaks, rough joints and dust on top. Pipes have no oil: their one 2 m tile repeats
 on all six pipes at the same places.
 
+Since 0.3.5-alpha paint chips off raised edges. On wall panels a mask along the lips of the
+panel and its raised centre (not around vents), broken up by noise, exposes steel: colour,
+metalness 1 and roughness 0.22 follow the same mask. About 10% of a lip is chipped, in
+clusters with long clean stretches. Cargo chips sit on the corrugation crests; where the
+paint is dirtiest some are rust instead (roughness 0.95, not metal). Recessed seams stay
+painted.
+
 Next, roughly in order of effect:
 
 1. **Grime by position:** dirt that gathers in corners and under pipes, from world position
-   in the shader, and ambient occlusion for objects. Then worn paint on raised edges,
-   reusing the grime and gloss masks.
+   in the shader, and ambient occlusion for objects.
 2. **Haze and coloured accent lights.**
 3. **Bloom** on panels and light strips (Lighting, item 4).
 4. **Sweeps along any axis:** vertical pipes, curved corners, door frames.
