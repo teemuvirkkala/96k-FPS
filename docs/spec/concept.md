@@ -211,7 +211,9 @@ generation time, and audio that can only start after a tap.
 - Hand-built or seed-generated levels, or a mix (hand-built hub, generated dungeons)?
 - WebGL2 (smaller loader, safest) or WebGPU (compute shaders for generation)? *WebGL2 for now:
   [ADR-0002](../adr/0002-c-and-webgl2.md).*
-- Language: C, Zig or `no_std` Rust? *C with clang: [ADR-0002](../adr/0002-c-and-webgl2.md).*
+- Language: C, Zig or `no_std` Rust? *C with clang: [ADR-0002](../adr/0002-c-and-webgl2.md). A Rust port
+  of the texture generator is 2.7% larger packed and gives the same bytes:
+  [experiments/rust-slice](../../experiments/rust-slice/README.md).*
 - Are system fonts and `speechSynthesis` allowed, given that they sound and look different on
   each OS?
 - Target desktop only, or phones too (touch controls, weaker GPUs)? *Both:
