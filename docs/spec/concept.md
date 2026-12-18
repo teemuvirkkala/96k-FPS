@@ -142,11 +142,16 @@ Since 0.3.1-alpha all eight materials use 512 x 512 texels and ten mip levels. R
 widths and heights remain in units of 1/256 of a tile. The two RGBA8 arrays take about
 21.3 MiB on the GPU including mipmaps. Generation runs once at load.
 
+Since 0.3.2-alpha the deck and wall panels are shuffled and mirrored per 1 m panel in the
+shader, with a tone per panel and a broad wave, so the 2 m textures do not visibly repeat
+([ADR-0009](../adr/0009-panel-shuffle.md)). Grime gathers in their seams and around the
+tread bumps, and the lowest wall panels are dirtier.
+
 Next, roughly in order of effect:
 
-1. **Grime by position:** dirt that gathers at wall bases, in corners and under pipes, from
-   world position in the shader, and ambient occlusion for objects. It also hides that textures
-   repeat every 2 m.
+1. **Grime by position:** dirt that gathers in corners and under pipes, from world position
+   in the shader, and ambient occlusion for objects. Then gloss that varies with wear, dust
+   and oil, and worn paint on raised edges, reusing the grime masks.
 2. **Haze and coloured accent lights.**
 3. **Bloom** on panels and light strips (Lighting, item 4).
 4. **Sweeps along any axis:** vertical pipes, curved corners, door frames.
