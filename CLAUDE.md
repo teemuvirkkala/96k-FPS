@@ -1,6 +1,6 @@
 # 96k-fps
 
-A procedural first-person game in one HTML page of at most 98,304 bytes. C (wasm) generates
+A procedural first-person game in one HTML page of at most 98,304 bytes. `no_std` Rust (wasm) generates
 the content; `src/game.js` draws it with WebGL2. Read [README.md](README.md) first.
 
 - The concept, plan and open questions live in [docs/spec/concept.md](docs/spec/concept.md) and

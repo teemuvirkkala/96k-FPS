@@ -3,7 +3,7 @@
 | ID | Decision | Status |
 |---|---|---|
 | [ADR-0001](0001-phones-are-a-target.md) | Phones are a target, not only desktop | Accepted |
-| [ADR-0002](0002-c-and-webgl2.md) | C compiled by clang, rendered with WebGL2 | Accepted |
+| [ADR-0002](0002-c-and-webgl2.md) | C compiled by clang, rendered with WebGL2 | Accepted, proposed language change in ADR-0011 |
 | [ADR-0003](0003-self-reading-page.md) | The page reads its own bytes to unpack the payload | Accepted |
 | [ADR-0004](0004-deterministic-generation.md) | Generation never uses JavaScript maths | Accepted |
 | [ADR-0005](0005-metallic-roughness-shading.md) | Metallic-roughness shading and texture channels | Accepted, fill light superseded by ADR-0008 |
@@ -12,6 +12,7 @@
 | [ADR-0008](0008-baked-bounce-light.md) | Bounce light baked into an irradiance volume | Accepted |
 | [ADR-0009](0009-panel-shuffle.md) | Shuffle wall and deck panels in the shader | Accepted |
 | [ADR-0010](0010-contact-map.md) | Contact darkening from a baked top-down map | Accepted |
+| [ADR-0011](0011-rust-wasm.md) | Generate content with `no_std` Rust | Proposed |
 
 Add a new file `NNNN-short-name.md` for each decision and a row here. Supersede a
 decision with a new one instead of rewriting it.

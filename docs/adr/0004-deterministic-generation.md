@@ -12,7 +12,7 @@ the same results everywhere.
 ## Decision
 
 - Generation code uses only wasm arithmetic: integer hashing, `sqrt`, `floor`, `abs` and its
-  own `sin`/`cos` approximations (`sn`/`cs` in `src/main.c`). The wasm module has no imports.
+  own `sin`/`cos` approximations (`sn`/`cs` in `src/lib.rs`). The wasm module has no imports.
 - Do not compile with `-ffast-math` or run `wasm-opt --fast-math`.
 - `test/build.test.mjs` hashes the generated textures and vertices and compares the hash
   with a stored value.

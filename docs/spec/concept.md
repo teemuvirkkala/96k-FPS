@@ -50,7 +50,7 @@ single short level?
   of JavaScript and saves roughly 10–20% of the payload. That pays for itself once the payload is
   over about 20 KB, so at 96 KB it is worth it.
 - **Toolchains add bloat.** Emscripten's runtime and Rust's standard library are too heavy.
-  Use C, Zig or `no_std` Rust with no libc, then `wasm-opt -Oz`. Prefer small shared functions to
+  Use `no_std` Rust, then `wasm-opt -Oz`. Prefer small shared functions to
   inlining and keep data in tables, because that compresses better.
 
 ## Rough budget
@@ -133,7 +133,7 @@ pipes, hazard paint and light strips. Realism comes from shapes that are not box
 materials that show wear, and from light that bounces. Done in 0.3.0-alpha:
 
 - **Sweeps:** a cross-section swept along z gives the vaulted corridor, its ribs and the pipes
-  (`sweep()` in `src/main.c`). Textures run a whole number of tiles across each strip of the
+  (`sweep()` in `src/lib.rs`). Textures run a whole number of tiles across each strip of the
   cross-section, so panel seams meet the edges.
 - **Sci-fi materials:** deck plates with a tread, wall panels with vents, riveted dark metal,
   pipes, cargo containers, hazard stripes and light strips. Two operators were added for them:
@@ -157,7 +157,7 @@ shader, with a tone per panel and a broad wave, so the 2 m textures do not visib
 tread bumps, and the lowest wall panels are dirtier.
 
 Since 0.3.4-alpha gloss varies with wear, dust and oil. Material programs give perceptual
-roughness: `G(r)` in `src/main.c` gives the gloss byte that `room.frag` decodes, and the `TO`
+roughness: `G(r)` in `src/lib.rs` gives the gloss byte that `room.frag` decodes, and the `TO`
 operator blends a register towards it where a mask is 1. The deck reuses its grime and bump
 masks (paint 0.60, worn 0.35, bare steel 0.22, grime 0.85, scarce oil 0.10); pipes get
 polished streaks, rough joints and dust on top. Pipes have no oil: their one 2 m tile repeats
@@ -176,7 +176,7 @@ top-down map of 5 cm texels, baked from their footprints, holds the signed dista
 nearest foot on the floor and on a box, and the height of the surface. `room.frag` reads it
 once per pixel and scales the bounce light from 0.3 at the contact to 1 at 20 cm.
 
-Since 0.3.7-alpha light colours come from a small palette in `src/main.c` (`lrgb`, linear
+Since 0.3.7-alpha light colours come from a small palette in `src/lib.rs` (`LRGB`, linear
 RGB) that the lights, the bounce bake and the panel glow share through one lookup. All four
 fixtures are cool white (#D6E8FF). The palette also holds warm service white (#FFD6A3),
 warning amber (#FF8A24), machinery cyan (#42DAD2) and emergency red (#FF3020) for later
@@ -222,7 +222,7 @@ generation time, and audio that can only start after a tap.
 - Hand-built or seed-generated levels, or a mix (hand-built hub, generated dungeons)?
 - WebGL2 (smaller loader, safest) or WebGPU (compute shaders for generation)? *WebGL2 for now:
   [ADR-0002](../adr/0002-c-and-webgl2.md).*
-- Language: C, Zig or `no_std` Rust? *C with clang: [ADR-0002](../adr/0002-c-and-webgl2.md).*
+- Language: `no_std` Rust ([ADR-0011](../adr/0011-rust-wasm.md)).
 - Are system fonts and `speechSynthesis` allowed, given that they sound and look different on
   each OS?
 - Target desktop only, or phones too (touch controls, weaker GPUs)? *Both:

@@ -69,7 +69,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   image(5, 'C', 6, 256, 512);
   gl.texParameteri(D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 
-  // Bounce light: a grid of probes (see main.c), blended by the hardware.
+  // Bounce light: a grid of probes (see lib.rs), blended by the hardware.
   const T3 = gl.TEXTURE_3D;
   gl.activeTexture(gl.TEXTURE3);
   gl.bindTexture(T3, gl.createTexture());
