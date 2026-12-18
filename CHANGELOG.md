@@ -2,6 +2,17 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.6-alpha
+
+Light fixtures have their own colours.
+
+- Two cool white overhead panels, a warm service light and an amber one (the one that
+  flickers), from a small palette in linear RGB. Cyan stays for strips, red for emergencies.
+- Each fixture's light pool, metal highlights, baked bounce light and panel glow share its
+  colour, also while it flickers. The glow is tinted by the colour squared so tone mapping
+  keeps the amber orange. Same four lights and shadow maps.
+- 11,799 bytes of the 98,304-byte budget (+44).
+
 ## 0.3.5-alpha
 
 Paint chips off raised edges.
