@@ -5,7 +5,7 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.3.9-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
+**Version 0.3.14-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
 floor costs before any content is planned.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
@@ -18,10 +18,10 @@ floor costs before any content is planned.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 764 | 764 |
-| JS + shaders | 10,394 | 4,707 |
-| wasm | 14,356 | 7,696 |
-| Payload (JS + wasm together) | 24,753 | 13,171 |
-| **dist/index.html** | | **13,935 (14.2% of the budget)** |
+| JS + shaders | 10,528 | 4,775 |
+| wasm | 15,071 | 8,038 |
+| Payload (JS + wasm together) | 25,602 | 13,586 |
+| **dist/index.html** | | **14,350 (14.6% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -35,7 +35,7 @@ metal, pipe steel, light panels, cargo containers, hazard stripes, light strips)
 colour, gloss, metalness, a normal map and emission. All eight material programs together are
 923 bytes before compression. Gloss is set from perceptual roughness and varies with wear,
 dust and oil: worn deck paint and polished steel are smoother, grime and dust are matte, and
-now and then the deck has a patch of fresh oil. Paint chips off the raised edges of wall
+now and then the deck has a patch of fresh oil. Grime keeps close to the wall seams. Paint chips off the raised edges of wall
 panels and cargo corrugation to bare steel, with a little rust on dirty cargo. A shared 256 x 256 detail texture adds grain, scratches and
 pitting to non-emissive materials. The canvas uses up to 2 device pixels per CSS pixel.
 On the deck and walls the shader shuffles and mirrors whole

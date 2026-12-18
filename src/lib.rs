@@ -371,6 +371,18 @@ fn run(s: &mut State, m: usize, mut pc: usize) {
     }
 }
 
+// Wall panel edges in recipe units (128 per 1 m panel). The seam groove is
+// flat for SEAM units from the panel edge, then a bevel of SEAM_BEVEL + 1
+// units rises to the panel face. Paint chips off the outer lip from the top
+// of that bevel, fading out over LIP + 1 units, so they follow the raised
+// edge when the seam changes. CENTRE and CENTRE_BEVEL do the same for the
+// raised centre.
+const SEAM: u8 = 4;
+const SEAM_BEVEL: u8 = 2;
+const LIP: u8 = 4;
+const CENTRE: u8 = 21;
+const CENTRE_BEVEL: u8 = 2;
+
 // Material programs. Register use is noted in the comments.
 #[rustfmt::skip]
 static MATERIALS: &[u8] = &[
@@ -401,9 +413,9 @@ static MATERIALS: &[u8] = &[
   NORMAL, 4, 24, END,
 
   // 1 wall panels: painted 1 m panels with a raised centre, some with vents
-  BRICK, 0, 2, 2, 4, 2, 0, 0,           // r0 panel seams
+  BRICK, 0, 2, 2, SEAM, SEAM_BEVEL, 0, 0,  // r0 panel seams
   BRICK, 1, 2, 2, 3, 4, 0, 1,           // r1 panel id
-  BRICK, 2, 2, 2, 21, 2, 0, 0,          // r2 raised centre
+  BRICK, 2, 2, 2, CENTRE, CENTRE_BEVEL, 0, 0,  // r2 raised centre
   STRIPE, 3, 0, 48,
   SB, 3, 3, S(-8.0), B(3.9),              // r3 slots
   SB, 4, 1, S(5.0), B(-4.0), SB, 4, 4, S(4.0), B(0.0), MUL, 4, 4, 2,  // r4 vents: id over 0.8, one in four
@@ -412,8 +424,8 @@ static MATERIALS: &[u8] = &[
   SB, 7, 0, S(0.0), B(0.0), MIX, 6, 6, 7, 5,   // r6 height, sunk at the openings
   // Chips: paint flaked off to steel along the raised lips of the panel and
   // of its centre (not around vents), most often right at the lip.
-  BRICK, 3, 2, 2, 7, 4, 0, 0, SB, 3, 3, S(-1.0), B(1.0), MUL, 3, 3, 0,   // r3 outer lip
-  BRICK, 7, 2, 2, 24, 4, 0, 0, SB, 7, 7, S(-1.0), B(1.0), MUL, 7, 7, 2,  // r7 centre lip
+  BRICK, 3, 2, 2, SEAM + SEAM_BEVEL + 1, LIP, 0, 0, SB, 3, 3, S(-1.0), B(1.0), MUL, 3, 3, 0,  // r3 outer lip
+  BRICK, 7, 2, 2, CENTRE + CENTRE_BEVEL + 1, 4, 0, 0, SB, 7, 7, S(-1.0), B(1.0), MUL, 7, 7, 2,  // r7 centre lip
   SB, 4, 4, S(-1.0), B(1.0), MUL, 7, 7, 4, ADD, 3, 3, 7,
   NOISE, 7, 16, 5, 73, SB, 7, 7, S(4.0), B(-1.75), ADD, 3, 3, 7,
   SB, 1, 3, S(2.0), B(-2.75), SB, 1, 1, S(4.0), B(-1.5),                // r1 chips
@@ -421,8 +433,8 @@ static MATERIALS: &[u8] = &[
   SB, 5, 5, S(3.0), B(-1.0), PAINT, 5, 5, 20, 22, 24, 20, 22, 24,
   NOISE, 3, 4, 3, 71, SB, 3, 3, S(2.0), B(-0.5),
   NOISE, 4, 32, 2, 72, SB, 4, 4, S(0.375), B(0.0), ADD, 3, 3, 4,  // r3 dirt
-  BRICK, 4, 2, 2, 2, 40, 0, 0, SB, 4, 4, S(-1.0), B(1.0),  // r4 near a seam
-  BRICK, 5, 1, 2, 0, 0, 0, 1, SB, 5, 5, S(-1.25), B(1.1), ADD, 4, 4, 5,  // more in row 1 (low walls)
+  BRICK, 4, 2, 2, 2, 10, 0, 0, SB, 4, 4, S(-0.75), B(0.75),  // r4 near a seam
+  BRICK, 5, 1, 2, 0, 0, 0, 1, SB, 5, 5, S(-2.625), B(2.28125), ADD, 4, 4, 5,  // more in row 1 (low walls)
   ADD, 3, 3, 4, SB, 3, 3, S(2.5), B(-3.625), SB, 3, 3, S(-0.375), B(1.0), SHADE, 3,  // grime
   PAINT, 7, 1, 96, 100, 106, 150, 154, 160,  // steel in the chips, toned by r7 (noise)
   SB, 7, 0, S(0.5), B(0.5), SHADE, 7,
