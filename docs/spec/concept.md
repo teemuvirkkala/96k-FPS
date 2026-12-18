@@ -138,6 +138,10 @@ materials that show wear, and from light that bounces. Done in 0.3.0-alpha:
   `STRIPE` (parallel lines) and `DOTS` (a regular grid).
 - **Bounce light** (Lighting, item 3).
 
+Since 0.3.1-alpha all eight materials use 512 x 512 texels and ten mip levels. Recipe
+widths and heights remain in units of 1/256 of a tile. The two RGBA8 arrays take about
+21.3 MiB on the GPU including mipmaps. Generation runs once at load.
+
 Next, roughly in order of effect:
 
 1. **Grime by position:** dirt that gathers at wall bases, in corners and under pipes, from

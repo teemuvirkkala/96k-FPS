@@ -5,7 +5,7 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.3.0-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
+**Version 0.3.1-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
 floor costs before any content is planned.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
@@ -18,10 +18,10 @@ floor costs before any content is planned.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 762 | 762 |
-| JS + shaders | 6,608 | 3,249 |
-| wasm | 11,630 | 6,068 |
-| Payload (JS + wasm together) | 18,241 | 9,906 |
-| **dist/index.html** | | **10,668 (10.9% of the budget)** |
+| JS + shaders | 6,609 | 3,250 |
+| wasm | 11,693 | 6,088 |
+| Payload (JS + wasm together) | 18,305 | 9,930 |
+| **dist/index.html** | | **10,692 (10.9% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -30,7 +30,7 @@ gives a bigger copy that does not run: the browser rewrites the page and stores 
 payload as text, which turns many of its bytes into two or three
 ([ADR-0003](docs/adr/0003-self-reading-page.md)).
 
-What Phase 0 generates: eight 256 x 256 materials (deck plates, wall panels, riveted dark
+What Phase 0 generates: eight 512 x 512 materials (deck plates, wall panels, riveted dark
 metal, pipe steel, light panels, cargo containers, hazard stripes, light strips), each with
 colour, gloss, metalness, a normal map and emission. All eight material programs together are
 556 bytes before compression. The corridor is 3,870 vertices: a vaulted cross-section swept along
