@@ -87,7 +87,10 @@ fn wrap(i: i32, n: i32) -> i32 {
 
 // ---------------------------------------------------------------- textures
 
+#[cfg(not(feature = "large-maps"))]
 const TS: usize = 512;
+#[cfg(feature = "large-maps")]
+const TS: usize = 1024;
 const RECIPE_SIZE: f32 = 256.0; // Mortar, bevel and height units per tile.
 const TP: usize = TS * TS;
 const NMAT: usize = 8;
@@ -116,6 +119,8 @@ struct State {
     pitch: f32,
     time: f32,
 
+    #[cfg(feature = "diagnostics")]
+    height: [[f32; TP]; NMAT],
     albedo: [[Texel; TP]; NMAT],  // sRGB colour + gloss
     normals: [[Texel; TP]; NMAT], // normal x and y + metalness + emission
     reg: [[f32; TP]; 8],
@@ -153,6 +158,8 @@ static mut STATE: State = State {
     pitch: 0.,
     time: 0.,
 
+    #[cfg(feature = "diagnostics")]
+    height: [[0.; TP]; NMAT],
     albedo: [[[0; 4]; TP]; NMAT],
     normals: [[[0; 4]; TP]; NMAT],
     reg: [[0.0; TP]; 8],
@@ -325,6 +332,11 @@ fn run(s: &mut State, m: usize, mut pc: usize) {
                     // A texel step shrinks as resolution rises. Keep the same slope per tile.
                     let k = a[1] as f32 / 8.0 * TS as f32 / RECIPE_SIZE;
                     let h = &reg[d];
+                    #[cfg(feature = "diagnostics")]
+                    {
+                        // Later instructions may overwrite this register.
+                        s.height[m][i] = h[i];
+                    }
                     let dx = h[py * TS + (px + 1) % TS] - h[py * TS + (px + TS - 1) % TS];
                     let dy = h[(py + 1) % TS * TS + px] - h[(py + TS - 1) % TS * TS + px];
                     let (nx, ny) = (-dx * k, -dy * k);
@@ -540,6 +552,12 @@ fn make_detail(s: &mut State) {
 // ---------------------------------------------------------------- exports
 
 #[unsafe(no_mangle)]
+#[cfg(feature = "diagnostics")]
+pub extern "C" fn texture_size() -> usize {
+    TS
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn init() -> i32 {
     // SAFETY: single-threaded, non-reentrant wasm instance.
     let s = unsafe { &mut *(&raw mut STATE) };
@@ -581,6 +599,8 @@ pub extern "C" fn ptr(i: i32) -> *mut u8 {
             3 => (&raw mut (*s).fr).cast(),
             4 => (&raw mut (*s).probe).cast(),
             5 => (&raw mut (*s).detail).cast(),
+            #[cfg(feature = "diagnostics")]
+            7 => (&raw mut (*s).height).cast(),
             _ => (&raw mut (*s).contact).cast(),
         }
     }
@@ -1295,14 +1315,24 @@ pub extern "C" fn frame(
     // SAFETY: single-threaded, non-reentrant wasm instance.
     let s = unsafe { &mut *(&raw mut STATE) };
     let dt = mn(dt, 0.1);
-    s.time += dt;
-    s.yaw += dyaw;
-    s.pitch = mx(-1.5, mn(1.5, s.pitch - dpitch));
+    if cfg!(feature = "diagnostics") {
+        // Capture interprets the four input axes as an absolute pose.
+        s.pos = [strafe, fwd];
+        s.yaw = dyaw;
+        s.pitch = dpitch;
+        s.time = 0.;
+    } else {
+        s.time += dt;
+        s.yaw += dyaw;
+        s.pitch = mx(-1.5, mn(1.5, s.pitch - dpitch));
+    }
     let (sy, cy, sp, cp) = (sn(s.yaw), cs(s.yaw), sn(s.pitch), cs(s.pitch));
-    let l = strafe * strafe + fwd * fwd;
-    let k = 4.5 * dt / if l > 1. { sqr(l) } else { 1. };
-    s.move_axis(0, (cy * strafe + sy * fwd) * k, FW);
-    s.move_axis(1, (sy * strafe - cy * fwd) * k, RZ - 0.25);
+    if !cfg!(feature = "diagnostics") {
+        let l = strafe * strafe + fwd * fwd;
+        let k = 4.5 * dt / if l > 1. { sqr(l) } else { 1. };
+        s.move_axis(0, (cy * strafe + sy * fwd) * k, FW);
+        s.move_axis(1, (sy * strafe - cy * fwd) * k, RZ - 0.25);
+    }
     let [ex, ez] = s.pos;
     let ey = 1.65;
     let (fx, fy, fz) = (sy * cp, sp, -cy * cp);

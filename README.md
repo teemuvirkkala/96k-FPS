@@ -67,6 +67,9 @@ npm run serve   # serves dist/ on port 8000
 npm run shot    # screenshots in headless Chromium (desktop + Pixel 7); needs Playwright
 ```
 
+For fixed-camera screenshots, sampling comparisons and source maps, see
+[material diagnostics](docs/material-diagnostics.md) (`npm run diagnostics`).
+
 `node tools/build.mjs --debug` keeps the JS readable.
 
 ## Controls

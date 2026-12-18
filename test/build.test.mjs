@@ -28,6 +28,11 @@ test('the payload unpacks into the JS and a wasm module that needs no imports', 
   assert.deepEqual(WebAssembly.Module.imports(new WebAssembly.Module(wasm)), []);
 });
 
+test('material capture hooks stay out of the packed game', () => {
+  assert.doesNotMatch(raw.subarray(3, 3 + jsLength).toString(), /capture\./);
+  assert.equal(load().texture_size, undefined);
+});
+
 test('generation gives the same bytes every time', () => {
   const hashes = [0, 1].map(() => {
     const e = load(), nv = e.init(), mem = new Uint8Array(e.memory.buffer);
