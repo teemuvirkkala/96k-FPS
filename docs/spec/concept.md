@@ -183,6 +183,14 @@ top-down map of 5 cm texels, baked from their footprints, holds the signed dista
 nearest foot on the floor and on a box, and the height of the surface. `room.frag` reads it
 once per pixel and scales the bounce light from 0.3 at the contact to 1 at 20 cm.
 
+Since 0.3.13-alpha `cuboid` can chamfer a box's four vertical edges at 45 degrees (flags
+`BV`, 2 cm, and `BV2`, 4 cm, at most a quarter of the narrower side). The sides are trimmed,
+each cap becomes three quads with cut corners, and a narrow face per edge takes the side
+material and the UV of the sides it joins, so outer bounds, texture scale, collision
+rectangles and contact footprints are unchanged. Crates use 2 cm, the buttresses 4 cm;
+pipe brackets, door frames and the light fixtures stay square. Each chamfered box adds
+36 vertices (3,870 to 4,230 in all).
+
 Since 0.3.7-alpha light colours come from a small palette in `src/lib.rs` (`LRGB`, linear
 RGB) that the lights, the bounce bake and the panel glow share through one lookup. All four
 fixtures are cool white (#D6E8FF). The palette also holds warm service white (#FFD6A3),

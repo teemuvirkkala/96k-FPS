@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.13-alpha
+
+- Chamfer the exposed vertical edges of the crates (2 cm) and buttresses (4 cm) at 45
+  degrees, so their corners catch a thin highlight instead of a hard line. Outer bounds,
+  texture scale, materials, collision and contact footprints are unchanged; the meshes stay
+  closed. 4,230 vertices (+360).
+- 14,347 bytes of the 98,304-byte budget (+346).
+
 ## 0.3.12-alpha
 
 - Panel highlights on glossy surfaces take the shape of the 1.2 x 0.6 m diffuser: the

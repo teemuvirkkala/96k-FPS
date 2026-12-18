@@ -40,8 +40,9 @@ panels and cargo corrugation to bare steel, with a little rust on dirty cargo. A
 pitting to non-emissive materials. The canvas uses up to 2 device pixels per CSS pixel.
 On the deck and walls the shader shuffles and mirrors whole
 1 m panels so the 2 m textures do not visibly repeat
-([ADR-0009](docs/adr/0009-panel-shuffle.md)). The corridor is 3,870 vertices: a vaulted cross-section swept along
-its length, with ribs, pipes, hanging lights, doors and cargo. Four lights cast real-time
+([ADR-0009](docs/adr/0009-panel-shuffle.md)). The corridor is 4,230 vertices: a vaulted cross-section swept along
+its length, with ribs, pipes, hanging lights, doors and cargo; crates and buttresses have
+chamfered vertical edges. Four lights cast real-time
 shadows in cool white from a shared colour palette, and bounce light is baked into a grid of probes at load
 ([ADR-0008](docs/adr/0008-baked-bounce-light.md)). Where crates, buttresses, ribs and walls
 meet the surface below them, a contact map baked from their footprints darkens the bounce
