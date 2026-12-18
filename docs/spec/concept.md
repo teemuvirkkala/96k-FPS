@@ -128,6 +128,10 @@ Moving objects and detailed models are planned, so lighting is split by how it c
 
 ### Look
 
+The four ceiling fixtures have a 12 m radius and run at 100%, 75%, 100% and 55%
+of nominal power. The bake uses these steady levels. When the last tube cuts
+out, its diffuser and direct light go dark together.
+
 The setting is **sci-fi**: a station or ship interior of painted panels, deck plates, ribs,
 pipes, hazard paint and light strips. Realism comes from shapes that are not boxes, from
 materials that show wear, and from light that bounces. Done in 0.3.0-alpha:

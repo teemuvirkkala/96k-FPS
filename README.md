@@ -5,7 +5,7 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.3.8-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
+**Version 0.3.9-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
 floor costs before any content is planned.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
@@ -18,10 +18,10 @@ floor costs before any content is planned.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
-| JS + shaders | 7,812 | 3,827 |
-| wasm | 14,256 | 7,644 |
-| Payload (JS + wasm together) | 22,071 | 12,163 |
-| **dist/index.html** | | **12,926 (13.1% of the budget)** |
+| JS + shaders | 7,853 | 3,838 |
+| wasm | 14,356 | 7,696 |
+| Payload (JS + wasm together) | 22,212 | 12,231 |
+| **dist/index.html** | | **12,994 (13.2% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same

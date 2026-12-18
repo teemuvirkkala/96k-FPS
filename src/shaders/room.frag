@@ -13,7 +13,7 @@ uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
 uniform sampler3D I;       // bounce light: 9 x 6 x 13 probes, red, green and blue side by side along x
 uniform sampler2D C;       // contact map, top-down over x -6.4..6.4, z -12.8..12.8 (lib.rs)
 uniform vec4 E;            // eye position, time
-uniform vec4 L[8];         // 4 x (light position, radius), 4 x light colour times pi (w unused)
+uniform vec4 L[8];         // 4 x (light position, radius), 4 x (light colour, live power)
 out vec4 o;
 
 void main() {
@@ -90,9 +90,10 @@ void main() {
   for (int i = 0; i < 4; i++) {
     vec3 l = L[i].xyz - P;
     float d = length(l), z = l.y;
-    // A panel is within 0.8 m of its light. Its colour is lib.rs's LI times
-    // the fixture's colour times its brightness: divide out LI only.
-    if (d < 1.) em = L[i + 4].rgb / 12.;
+    vec4 light = L[i + 4];
+    // Square only the tint to preserve colour through ACES. Scale the
+    // diffuser linearly with live power relative to LI in lib.rs.
+    if (d < 1.) em = light.rgb * light.rgb * (light.w / 12.);
     l /= d;
     float nl = max(dot(n, l), 0.);
     // Smooth cut-off at the light's radius. The panels face down and emit
@@ -115,12 +116,9 @@ void main() {
     float nh = max(dot(n, w), 0.), x = nh * nh * (a2 - 1.) + 1.;
     vec3 F = f0 + (1. - f0) * pow(1. - max(dot(v, w), 0.), 5.);
     // GGX distribution times pi, and Hammon's height-correlated Smith visibility.
-    c += L[i + 4].rgb * f * (cd + F * a2 / (x * x) * .5 / mix(2. * nl * nv, nl + nv, al));
+    c += light.rgb * light.w * f * (cd + F * a2 / (x * x) * .5 / mix(2. * nl * nv, nl + nv, al));
   }
-  // The glow is tinted by the colour squared: it is far brighter than the
-  // pool it casts, and tone mapping would wash amber out to pale yellow.
-  // Brightness is 0 or 1, so squaring does not dim it twice.
-  c += a.rgb * b.a * 4. * em * em;
+  c += a.rgb * b.a * 4. * em;
   c *= 1.8;  // exposure
   c = clamp(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0., 1.);  // ACES fit (Narkowicz)
   o = vec4(pow(c, vec3(1. / 2.2)), 1);
