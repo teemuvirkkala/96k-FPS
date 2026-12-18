@@ -48,3 +48,15 @@ must move together.
   767 ms against 700 ms at the Pixel 7 viewport. To check on a real phone with the HUD.
 - Gloss that varies with wear and worn paint on raised edges can reuse the grime noise and
   seam masks in the deck and wall recipes.
+
+## Amendment — straight side walls
+
+On straight side walls the 1 m grid now permits merged cells. Each 2 m bay
+selects four squares, two tall plates or one large solid plate with weights
+2:1:1. Select the layout before hashing individual plates so the tone and
+mirroring stay consistent across merged cells. The deck, vault and ends
+retain the original shuffle.
+
+Layers 8 and 9 reuse the wall recipe with fewer rows and columns. Keeping
+the texture scale preserves seam widths and vent pitch. The two extra layers
+cost about 5.3 MiB of GPU memory with mipmaps and add two recipe runs at startup.

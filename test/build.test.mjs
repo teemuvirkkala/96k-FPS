@@ -17,7 +17,7 @@ const load = () => new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).ex
 
 // SHA-256 of the generated textures, vertices, bounce light and contact map. Content changes on purpose
 // change it: update the value with the one this test prints.
-const GOLDEN = 'e9054916721df0c1b70812d443e4344663bbb5f0a9f426e7935cea4a06051c26';
+const GOLDEN = '09fef3fa50b3f04a2ba1e43bfca71b0f5ea66e3c372cc4fb9ab94891a79614a2';
 
 test('the page fits in 96 KiB', () => {
   assert.ok(html.length <= BUDGET, `${html.length} bytes`);
@@ -36,7 +36,7 @@ test('material capture hooks stay out of the packed game', () => {
 test('generation gives the same bytes every time', () => {
   const hashes = [0, 1].map(() => {
     const e = load(), nv = e.init(), mem = new Uint8Array(e.memory.buffer);
-    const textureBytes = 8 * 512 * 512 * 4;
+    const textureBytes = 10 * 512 * 512 * 4;
     return createHash('sha256')
         .update(mem.subarray(e.ptr(0), e.ptr(0) + textureBytes))
         .update(mem.subarray(e.ptr(1), e.ptr(1) + textureBytes))
@@ -104,4 +104,17 @@ test('the contact map is dark only at contacts', () => {
   assert.ok(at(-3.4, 6.6).box < 0 && near(at(-3.4, 6.6).height, 2.1), 'top of the stack');
   assert.ok(near(at(-3.95, 6.6).height, 1.2) && near(at(-1, 6.6).height, 0), 'surface heights');
   assert.ok(near(at(2.6, -6.4).box, .32), 'nothing stands on a lone crate');
+});
+
+test('wall plates keep outer grooves and omit merged seams', () => {
+  const e = load();
+  e.init();
+  const a = new Uint8Array(e.memory.buffer, e.ptr(0));
+  for (const layer of [1, 8, 9]) {
+    const dark = (x, y) => a[4 * ((layer * 512 + y) * 512 + x)] < 100;
+    assert.ok(dark(0, 80) && dark(80, 0));
+    assert.equal(dark(256, 80), layer !== 9);
+    // Sample the plain right-hand panel to avoid the vent slots.
+    assert.equal(dark(380, 256), layer === 1);
+  }
 });

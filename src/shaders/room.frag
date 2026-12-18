@@ -23,20 +23,37 @@ void main() {
   // where it is, and gets its own tone plus a broad wave of light and dark.
   // Seams stay in place.
   vec2 t1 = dFdx(U), t2 = dFdy(U), w = vec2(1), q = U, G = floor(U * 2.);
-  float K = 1.;
+  float K = 1., layer = M;
   if (M < 2.) {
     // Both walls, the vault and the end walls share coordinates: tell them apart.
     uvec2 c = uvec2(G + 64. + 128. * step(vec2(0, .001), vec2(P.x, -N.y)) + vec2(256. * step(0., N.z), 0));
+    // Straight side walls span one tile vertically. Choose a layout once
+    // per 2 m bay, then share mirror and tint across each complete plate.
+    if (M == 1. && abs(N.x) > .9999 && abs(N.y) < .0001) {
+      uint bay = (c.x >> 1) * 0x9e3779b1u + c.y / 2u * 0x85ebca6bu;
+      uint layoutId = (bay ^ (bay >> 16)) & 3u;
+      if (layoutId >= 2u) {
+        layer = 6. + float(layoutId);
+        c.y &= ~1u;
+        if (layoutId == 3u) c.x &= ~1u;
+      }
+    }
     uint i = c.x * 0x9e3779b1u ^ c.y * 0x85ebca6bu;
     i ^= i >> 15; i *= 0x2c1b3c6du; i ^= i >> 12;
     w = vec2(i & 1u, i >> 1 & 1u) * 2. - 1.;
     // The lowest wall panels take the tile's lower row, which is dirtier.
     vec2 o = vec2(i >> 2 & 1u, abs(N.x) > .9 && P.y < 2.16 ? 1u : i >> 3 & 1u);
     q = (o + .5 + w * (U * 2. - G - .5)) * .5;
+    if (layer >= 8.) {
+      // The left and right wall UVs run in opposite vertical directions.
+      w.y = -sign(N.x);
+      if (layer == 9.) q.x = U.x * w.x;
+      q.y = U.y * w.y;
+    }
     K = (.93 + float(i >> 8 & 255u) / 1820.)
       * (1. + .08 * sin(dot(P, vec3(.73, 1.17, .51))) * sin(dot(P, vec3(-.41, .67, 1.31))));
   }
-  vec3 Q = vec3(q, M);
+  vec3 Q = vec3(q, layer);
   vec4 a = texture(A, Q), b = texture(B, Q);
   // Where q jumps within a 2 x 2 block of pixels (at seams), the hardware would
   // pick the smallest mip level. Sample again there with the gradients of the

@@ -27,7 +27,7 @@ export function install({mode, side, scale, exportMaps, sampling}) {
     prepare(e) {
       check(e.texture_size() == side, 'Wrong generator build');
       if (exportMaps) {
-        const bytes = 8 * side * side * 4;
+        const bytes = 10 * side * side * 4;
         const copy = (i, length) => new Uint8Array(e.memory.buffer, e.ptr(i), length).slice();
         maps = [copy(0, bytes), copy(1, bytes), new Float32Array(copy(7, bytes).buffer), copy(5, 256 ** 2 * 4)];
       }

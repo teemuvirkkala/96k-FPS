@@ -93,7 +93,7 @@ const TS: usize = 512;
 const TS: usize = 1024;
 const RECIPE_SIZE: f32 = 256.0; // Mortar, bevel and height units per tile.
 const TP: usize = TS * TS;
-const NMAT: usize = 8;
+const NMAT: usize = 10;
 
 type Texel = [u8; 4];
 
@@ -289,6 +289,12 @@ fn run(s: &mut State, m: usize, mut pc: usize) {
         for k in 0..8 {
             a[k] = *MATERIALS.get(pc + 1 + k).unwrap_or(&0);
         }
+        // Only the 2 by 2 panel masks change. Keep the grime gradient,
+        // edge widths and slot pitch in the original 2 m texture space.
+        if m >= 8 && op == BRICK && a[1] == 2 && a[2] == 2 {
+            a[1] = if m == 8 { 2 } else { 1 };
+            a[2] = 1;
+        }
         let r = |k: usize| a[k] as usize & 7; // register operand
         let (d, r1, r2, r3) = (r(0), r(1), r(2), r(3));
         let p = &[a[1], a[2], a[3], a[4], a[5], a[6], a[7]];
@@ -299,6 +305,8 @@ fn run(s: &mut State, m: usize, mut pc: usize) {
             match op {
                 NOISE => reg[d][i] = noise(x, y, a[1] as i32, a[2] as i32, a[3] as u32),
                 CELLS => reg[d][i] = cells(x, y, a[1] as i32, a[2] as i32, a[3] as u32),
+                // The full plate would always inherit the vented top-left ID.
+                BRICK if m == 9 && p[5] != 0 && p[1] == 1 => reg[d][i] = 0.,
                 BRICK => reg[d][i] = brick(x, y, p),
                 ADD => reg[d][i] = reg[r1][i] + reg[r2][i],
                 MUL => reg[d][i] = reg[r1][i] * reg[r2][i],
@@ -577,7 +585,12 @@ pub extern "C" fn init() -> i32 {
     // SAFETY: single-threaded, non-reentrant wasm instance.
     let s = unsafe { &mut *(&raw mut STATE) };
     let mut p = 0;
-    for m in 0..NMAT {
+    for m in 0..8 {
+        if m == 1 {
+            // Reuse the wall program for two tall plates and one full plate.
+            run(s, 8, p);
+            run(s, 9, p);
+        }
         run(s, m, p);
         while MATERIALS[p] != END {
             p += PARAM_COUNT[MATERIALS[p] as usize] as usize + 1;

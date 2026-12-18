@@ -42,7 +42,7 @@ async function maps(page, side) {
   const folder = 'maps-' + side;
   const read = (layer, channel) => page.evaluate(args => capture.map(args), {layer, channel});
   save(folder, 'detail.png', await read(0, 'detail'), 256, 256);
-  for (let layer = 0; layer < 8; layer++) {
+  for (let layer = 0; layer < 10; layer++) {
     for (const channel of ['albedo', 'gloss', 'roughness', 'normal', 'metalness', 'emission', 'height', 'height-f32']) {
       const file = channel == 'height-f32' ? 'height.f32' : channel + '.png';
       save(folder, layer + '-' + file, await read(layer, channel), side, side);
