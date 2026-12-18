@@ -269,9 +269,10 @@ static const u8 materials[] = {
   SB, 3, 0, S(0), B(.9), METAL, 3,
   NORMAL, 1, 10, END,
 
-  // 4 light panel: bright diffuser in a dark frame
+  // 4 light panel: bright diffuser in a dark frame; the shader tints the
+  // diffuser with its fixture's colour
   BRICK, 0, 1, 1, 14, 18, 0, 0,
-  COLOR, 0, 40, 42, 46, 235, 245, 255,
+  COLOR, 0, 40, 42, 46, 255, 255, 255,
   EMIT, 0, SB, 1, 0, S(0), B(.5), GLOSS, 1,
   NORMAL, 0, 12, END,
 

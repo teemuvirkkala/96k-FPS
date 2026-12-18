@@ -20,17 +20,18 @@ node experiments/rust-slice/compare.mjs
 
 ## Results
 
-Rust 1.97, clang 18, binaryen 132. "Packed" is raw deflate at level 9, as in the build's size
+Rust 1.97, clang 18, binaryen 132, measured on `main` as of `d55a4a1` (all fixtures cool white).
+The straight port and the typed-array version were rebuilt with that commit's material table. "Packed" is raw deflate at level 9, as in the build's size
 table. Time is the fastest of three `init()` calls in Node 22 on the 4-core build container, as a
 share of the C slice's time in the same run (C took 750–1,000 ms). Runs vary by up to 30%,
 but Rust was faster in every run. A phone has not been measured.
 
 | Module | Raw bytes | Packed | `init()` vs C |
 |---|---:|---:|---:|
-| C slice | 4,878 | 2,560 | 1 |
-| Rust, straight port (commit `974e5fa`) | 5,511 | 3,051 (+491, +19%) | 0.89–0.91 |
-| Rust, typed arrays instead of sub-slices | 4,904 | 2,667 (+107, +4%) | 0.77–0.85 |
-| Rust, plus one `unsafe` hint in `wrap` (current) | 4,867 | 2,628 (**+68, +2.7%**) | 0.78–0.88 |
+| C slice | 4,878 | 2,559 | 1 |
+| Rust, straight port (commit `974e5fa`) | 5,511 | 3,050 (+491, +19%) | 0.89–0.91 |
+| Rust, typed arrays instead of sub-slices | 4,904 | 2,667 (+108, +4%) | 0.77–0.85 |
+| Rust, plus one `unsafe` hint in `wrap` (current) | 4,867 | 2,628 (**+69, +2.7%**) | 0.78–0.88 |
 
 All three Rust versions produce the same texture, detail and material-mean bytes as the C slice.
 The C slice's textures match the full `main.c`. The Rust module imports nothing, like the C one.
@@ -62,8 +63,8 @@ The C slice's textures match the full `main.c`. The Rust module imports nothing,
   learns about it from the module's target-features section, so `Cargo.toml` must not set
   `strip = true`.
 - **What did not help:** writing out the three colour channels so that every index into the
-  op's bytes is a constant. The module got bigger (+139 instead of +68) and the stack frame
-  stayed.
+  op's bytes is a constant. The module got bigger (+139 against +68, measured with the earlier
+  light-panel colour) and the stack frame stayed.
 
 The Rust code that came out smallest is idiomatic. All buffers are fields of one `State` struct
 in a single `static mut`, and `run` and `make_detail` take it as `&mut State`. There are three
