@@ -47,13 +47,14 @@ static int wrap(int i, int n) { return ((i % n) + n) % n; }
 // ---------------------------------------------------------------- textures
 //
 // Each material is a small register program (see the opcode list below).
-// Eight float registers hold one tileable 256x256 grayscale layer each.
+// Eight float registers hold one tileable 512x512 grayscale layer each.
 // COLOR/PAINT/SHADE build the colour; GLOSS, METAL, EMIT and NORMAL fill the rest.
 // Output per material: albedo RGBA8 (sRGB colour + gloss) and
 // normal RGBA8 (tangent-space normal x and y + metalness + emission).
 // The shader rebuilds the normal's z from x and y.
 
-#define TS 256
+#define TS 512
+#define RECIPE_SIZE 256  // Mortar, bevel and height units per tile.
 #define TP (TS * TS)
 #define NMAT 8
 
@@ -103,7 +104,7 @@ static float cells(float x, float y, int n, int mode, u32 seed) {
   return mode == 0 ? f1 : mode == 1 ? f2 - f1 : id;
 }
 
-// Bricks/tiles: c columns, r rows, mortar and bevel in pixels,
+// Bricks/tiles: c columns, r rows, mortar and bevel in recipe units,
 // odd rows shifted by shift/256 of a brick. mode 0: shape, 1: brick id.
 static float brick(float x, float y, const u8 *p) {
   int c = p[0], r = p[1];
@@ -111,7 +112,7 @@ static float brick(float x, float y, const u8 *p) {
   u += row * p[4] / 256.f;
   if (p[5]) return rnd(wrap((int)flo(u), c), (int)row, 77);
   float fx = fra(u), fy = fra(v);
-  float e = mn(mn(fx, 1 - fx) * TS / c, mn(fy, 1 - fy) * TS / r);
+  float e = mn(mn(fx, 1 - fx) * RECIPE_SIZE / c, mn(fy, 1 - fy) * RECIPE_SIZE / r);
   return sat((e - p[2]) / (p[3] + 1));
 }
 
@@ -147,7 +148,8 @@ static void run(int m, const u8 *p) {
         case EMIT: nrm[i * 4 + 3] = (u8)(sat(d[i]) * 255); break;
         case METAL: nrm[i * 4 + 2] = (u8)(sat(d[i]) * 255); break;
         case NORMAL: {
-          float k = a[1] / 8.f;
+          // A texel step shrinks as resolution rises. Keep the same slope per tile.
+          float k = a[1] / 8.f * TS / RECIPE_SIZE;
           float dx = d[py * TS + (px + 1) % TS] - d[py * TS + (px + TS - 1) % TS];
           float dy = d[(py + 1) % TS * TS + px] - d[(py + TS - 1) % TS * TS + px];
           float nx = -dx * k, ny = -dy * k, l = 1 / sqr(nx * nx + ny * ny + 1);

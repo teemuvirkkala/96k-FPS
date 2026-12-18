@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.1-alpha
+
+- Generate all eight materials at 512 x 512 with ten mip levels. Keep panel seams, bevels
+  and normal strength at the same scale. The two GPU texture arrays now use about 21.3 MiB
+  including mipmaps, up from 5.3 MiB.
+
 ## 0.3.0-alpha
 
 A sci-fi corridor instead of a brick room.
