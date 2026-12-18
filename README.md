@@ -17,11 +17,11 @@ floor costs before any content is planned.
 
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
-| HTML + boot script | 763 | 763 |
-| JS + shaders | 7,853 | 3,838 |
+| HTML + boot script | 764 | 764 |
+| JS + shaders | 10,394 | 4,707 |
 | wasm | 14,356 | 7,696 |
-| Payload (JS + wasm together) | 22,212 | 12,231 |
-| **dist/index.html** | | **12,994 (13.2% of the budget)** |
+| Payload (JS + wasm together) | 24,753 | 13,171 |
+| **dist/index.html** | | **13,935 (14.2% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same

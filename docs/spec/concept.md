@@ -125,6 +125,7 @@ Moving objects and detailed models are planned, so lighting is split by how it c
    meet the surface below them ([ADR-0010](../adr/0010-contact-map.md)). Still to do: objects
    inside the corridor neither block the probes nor reflect bounce light.
 4. **Post-processing:** bloom on the panels and box-projected reflections of the room.
+   *Bloom done in 0.3.11-alpha ([ADR-0012](../adr/0012-bloom.md)).* Still to do: reflections.
 
 ### Look
 
@@ -190,15 +191,22 @@ and 10% saturated accents by visible area. The glow is tinted by the colour squa
 mapping keeps saturated colours such as amber from washing out to pale yellow. The panel
 diffuser texture is neutral white.
 
+The bake carries each fixture's colour: `direct()` in `src/lib.rs` adds every lamp's steady
+output (`steady()`) times its palette entry per channel, and both bounce passes propagate the
+three channels. The panels are not part of the corridor shell the bake's rays hit, so their
+glow is tinted only once, in `room.frag`; the light strips' cyan emission enters the bake
+through their material's mean and no fixture tints it. Flicker stays in the frame data only.
+
 Next, roughly in order of effect:
 
 1. **Grime by position:** dirt that gathers in corners and under pipes, from world position
    in the shader, and ambient occlusion for objects. *Contact darkening at the feet of boxes
    and walls done in 0.3.6-alpha.*
-2. **Haze and coloured accent lights:** the palette is in place since 0.3.7-alpha; still to
-   do are haze and lights that use its warm, amber, cyan and red entries.
-3. **Bloom** on panels and light strips (Lighting, item 4).
-4. **Sweeps along any axis:** vertical pipes, curved corners, door frames.
+2. **Haze and coloured accent lights:** the palette is in place since 0.3.7-alpha and a
+   distance haze since 0.3.10-alpha (exponential, 0.012 per metre, towards a dim blue-grey
+   before exposure). Still to do: lights that use the palette's warm, amber, cyan and red
+   entries.
+3. **Sweeps along any axis:** vertical pipes, curved corners, door frames.
 
 ## Testing on an Android phone
 

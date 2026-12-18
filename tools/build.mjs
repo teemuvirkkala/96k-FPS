@@ -51,6 +51,7 @@ const js = transformSync(readFileSync(at('src/game.js'), 'utf8'), {
   define: {
     VS: JSON.stringify(glsl('room.vert')), FS: JSON.stringify(glsl('room.frag')),
     SV: JSON.stringify(glsl('shadow.vert')), SF: JSON.stringify(glsl('shadow.frag')),
+    PV: JSON.stringify(glsl('post.vert')), PF: JSON.stringify(glsl('post.frag')),
   },
 }).code.trim();
 const jsBytes = Buffer.from(js);

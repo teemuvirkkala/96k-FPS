@@ -26,6 +26,13 @@ at load, lighting moving objects too.
   as `room.frag` does, plus its mean emission. Three passes: direct light, then two bounces.
 - **In `room.frag`:** three trilinear lookups per pixel, evaluated for the normal (diffuse)
   and the reflection vector (the specular fill, with the existing split-sum fit).
+- **Coloured per fixture** (since 0.3.7-alpha): the direct light at a hit is summed per
+  colour channel from each fixture's steady power and palette colour, as `room.frag` lights
+  it; flicker is left out of the bake. Panels are not in the bake's shell, so their glow is
+  never tinted twice. Checked by baking all four fixtures in neutral white (1, 0.9, 0.76)
+  and then the fixture at (3, 4.38, 4) in amber: the probe beside it on the wall went from a
+  blue to red ratio of 1.27 to 0.76, the one on the far wall near the opposite fixture from
+  1.31 to 1.30.
 - **Probes stay 0.5 m inside the walls,** and the gradient is shortened where a + b·n would go
   negative. Closer to a wall, a nearby light strip dominates a probe and tints the wall.
 
