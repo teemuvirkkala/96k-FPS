@@ -224,6 +224,13 @@ static const u8 materials[] = {
   MUL, 5, 3, 4,                         // r5 vent openings
   SB, 6, 0, S(.4), B(0), SB, 7, 2, S(.4), B(0), ADD, 6, 6, 7,
   SB, 7, 0, S(0), B(0), MIX, 6, 6, 7, 5,   // r6 height, sunk at the openings
+  // Chips: paint flaked off to steel along the raised lips of the panel and
+  // of its centre (not around vents), most often right at the lip.
+  BRICK, 3, 2, 2, 7, 4, 0, 0, SB, 3, 3, S(-1), B(1), MUL, 3, 3, 0,   // r3 outer lip
+  BRICK, 7, 2, 2, 24, 4, 0, 0, SB, 7, 7, S(-1), B(1), MUL, 7, 7, 2,  // r7 centre lip
+  SB, 4, 4, S(-1), B(1), MUL, 7, 7, 4, ADD, 3, 3, 7,
+  NOISE, 7, 16, 5, 73, SB, 7, 7, S(4), B(-1.75), ADD, 3, 3, 7,
+  SB, 1, 3, S(2), B(-2.75), SB, 1, 1, S(4), B(-1.5),                // r1 chips
   COLOR, 1, 140, 142, 140, 170, 172, 168,
   SB, 5, 5, S(3), B(-1), PAINT, 5, 5, 20, 22, 24, 20, 22, 24,
   NOISE, 3, 4, 3, 71, SB, 3, 3, S(2), B(-.5),
@@ -231,8 +238,10 @@ static const u8 materials[] = {
   BRICK, 4, 2, 2, 2, 40, 0, 0, SB, 4, 4, S(-1), B(1),  // r4 near a seam
   BRICK, 5, 1, 2, 0, 0, 0, 1, SB, 5, 5, S(-1.25), B(1.1), ADD, 4, 4, 5,  // more in row 1 (low walls)
   ADD, 3, 3, 4, SB, 3, 3, S(2.5), B(-3.625), SB, 3, 3, S(-.375), B(1), SHADE, 3,  // grime
+  PAINT, 7, 1, 96, 100, 106, 150, 154, 160,  // steel in the chips, toned by r7 (noise)
   SB, 7, 0, S(.5), B(.5), SHADE, 7,
-  SB, 7, 3, S(.75), B(-.3125), GLOSS, 7,  // roughness: paint .60, grime .85
+  SB, 7, 3, S(.75), B(-.3125), TO, 7, 1, G(.22), GLOSS, 7,  // roughness: paint .60, grime .85, steel .22
+  METAL, 1,
   NORMAL, 6, 20, END,
 
   // 2 dark metal: ribs, frames, fixtures; plates with rivets along the seams
@@ -279,10 +288,18 @@ static const u8 materials[] = {
   SB, 3, 0, S(-4), B(2.5),              // r3 paint cut, independent of the bevel
   SB, 4, 1, S(.6), B(0), MUL, 4, 4, 0,
   SB, 5, 0, S(-1), B(1), ADD, 4, 4, 5,  // r4 height
+  // Chips: steel on the corrugation crests, rusty where the paint is dirty.
+  SB, 6, 1, S(2), B(-1), MUL, 6, 6, 0,  // r6 crests
+  NOISE, 7, 16, 4, 102, SB, 7, 7, S(4), B(-1.875), ADD, 6, 6, 7,
+  SB, 6, 6, S(2), B(-2.75), SB, 6, 6, S(4), B(-1.5),  // r6 chips
+  SB, 7, 2, S(6), B(-3.25), MUL, 7, 7, 6,  // r7 rust
   COLOR, 2, 160, 70, 22, 196, 96, 30,
   PAINT, 2, 3, 60, 62, 66, 84, 86, 90,
   SB, 5, 2, S(-1.2), B(1.5), SHADE, 5,
-  SB, 5, 3, S(.3), B(.3), GLOSS, 5, METAL, 3,
+  PAINT, 2, 6, 100, 104, 110, 150, 154, 160,
+  PAINT, 2, 7, 104, 50, 26, 70, 36, 20,
+  SB, 5, 3, S(.3), B(.3), TO, 5, 6, G(.22), TO, 5, 7, G(.95), GLOSS, 5,
+  ADD, 3, 3, 6, SB, 7, 7, S(-1), B(1), MUL, 3, 3, 7, METAL, 3,
   NORMAL, 4, 30, END,
 
   // 6 hazard stripes: yellow and black paint, worn through in places

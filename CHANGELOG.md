@@ -2,6 +2,17 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.5-alpha
+
+Paint chips off raised edges.
+
+- Wall panels: paint flakes off to steel along the lips of each panel and its raised centre,
+  in clusters with long clean stretches (about 10% of a lip). Colour, metalness 1 and
+  roughness 0.22 share one mask. Seams and vents stay painted.
+- Cargo: chips on the corrugation crests, with matte rust (roughness 0.95, not metal) where
+  the paint is dirtiest. The orange paint stays.
+- 11,755 bytes of the 98,304-byte budget (+139).
+
 ## 0.3.4-alpha
 
 Gloss varies with wear, dust and oil.
