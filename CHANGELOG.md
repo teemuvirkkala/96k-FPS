@@ -2,6 +2,21 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.15-alpha
+
+- Sharper wall panel seams at the same 512² resolution and sampling. The groove has a flat
+  floor of 2 recipe units each side of the edge and a bevel of 2 units (`SEAM` 2,
+  `SEAM_BEVEL` 1, were 4 and 2): 3 cm of floor between two 1.6 cm bevels, 6 cm in all
+  instead of 11 cm. Only the floor is darkened, so the bevels keep the paint and catch the
+  light instead of fading from dark to light. Heights, the raised centre, vents, mirroring
+  and the normal strength are unchanged.
+- A 1-unit floor flickered under sub-pixel motion at 3 m, and a 1-unit bevel is under 3
+  pixels wide at 1.5 m, so neither shipped. The deck seams already read as a lit bevel and a
+  dark floor, and the cargo border is a frame, not a seam: both are unchanged.
+- Chips follow the new lip as before; bare steel covers 1.7% of a wall panel (was 1.4%).
+  Grime is unchanged.
+- 14,354 bytes of the 98,304-byte budget (+4).
+
 ## 0.3.14-alpha
 
 - Wall grime stays near the seams: the seam term of the dirt mask fades over 11 recipe units
