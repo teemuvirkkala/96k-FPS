@@ -2,6 +2,19 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.7-alpha
+
+Light colours come from a shared palette.
+
+- A small palette in linear RGB: cool white, warm service white, warning amber, machinery
+  cyan and emergency red. All four fixtures, the flickering one included, are cool white;
+  the other colours are kept for later lights.
+- Each fixture's light pool, metal highlights, baked bounce light and panel glow take their
+  colour from the same lookup, also while it flickers. The glow is tinted by the colour
+  squared so saturated colours keep their hue after tone mapping. The panel diffuser texture
+  is now neutral white. Same four lights and shadow maps.
+- 12,320 bytes of the 98,304-byte budget (+37).
+
 ## 0.3.6-alpha
 
 Contact darkening where crates, buttresses, ribs and walls meet the surface below them.
