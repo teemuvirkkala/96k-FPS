@@ -187,6 +187,13 @@ fade over their own width (`SEAM`, `SEAM_BEVEL` and `LIP` in `src/lib.rs`), so a
 seam no longer widens the strip of bare steel. The deck's grime mask is separate (it also
 gathers around the tread bumps and has its own colour) and is unchanged.
 
+Since 0.3.15-alpha wall seams are narrow machined grooves: a 3 cm dark floor between two
+1.6 cm bevels (2 recipe units each, 4 texels at 512²), instead of an 11 cm groove whose
+darkening ran up a 2.3 cm ramp and read as a soft smudge at arm's length. Only the floor is
+darkened, so the bevels keep the paint and catch the light. Narrower floors flicker under
+motion at 3 m and narrower bevels vanish beyond about 1 m. The deck and the cargo frame
+already read as bevels and are unchanged.
+
 Since 0.3.6-alpha crates, buttresses, ribs, doors and the walls darken the bounce light where
 they meet the surface below them ([ADR-0010](../adr/0010-contact-map.md)). A 256 x 512
 top-down map of 5 cm texels, baked from their footprints, holds the signed distance to the

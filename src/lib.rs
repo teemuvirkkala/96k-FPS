@@ -371,14 +371,17 @@ fn run(s: &mut State, m: usize, mut pc: usize) {
     }
 }
 
-// Wall panel edges in recipe units (128 per 1 m panel). The seam groove is
-// flat for SEAM units from the panel edge, then a bevel of SEAM_BEVEL + 1
-// units rises to the panel face. Paint chips off the outer lip from the top
-// of that bevel, fading out over LIP + 1 units, so they follow the raised
-// edge when the seam changes. CENTRE and CENTRE_BEVEL do the same for the
-// raised centre.
-const SEAM: u8 = 4;
-const SEAM_BEVEL: u8 = 2;
+// Wall panel edges in recipe units (128 per 1 m panel, 2 texels each at
+// 512). The seam groove is flat for SEAM units from the panel edge, then a
+// bevel of SEAM_BEVEL + 1 units rises to the panel face: a 3 cm dark floor
+// between two 1.6 cm bevels. Only the floor is darkened, so the bevels keep
+// the paint and catch the light. A narrower floor flickers under motion at
+// 3 m; a 1-unit bevel is under 3 pixels wide at 1.5 m. Paint chips off the
+// outer lip from the top of that bevel, fading out over LIP + 1 units, so
+// they follow the raised edge when the seam changes. CENTRE and
+// CENTRE_BEVEL do the same for the raised centre.
+const SEAM: u8 = 2;
+const SEAM_BEVEL: u8 = 1;
 const LIP: u8 = 4;
 const CENTRE: u8 = 21;
 const CENTRE_BEVEL: u8 = 2;
@@ -437,7 +440,7 @@ static MATERIALS: &[u8] = &[
   BRICK, 5, 1, 2, 0, 0, 0, 1, SB, 5, 5, S(-2.625), B(2.28125), ADD, 4, 4, 5,  // more in row 1 (low walls)
   ADD, 3, 3, 4, SB, 3, 3, S(2.5), B(-3.625), SB, 3, 3, S(-0.375), B(1.0), SHADE, 3,  // grime
   PAINT, 7, 1, 96, 100, 106, 150, 154, 160,  // steel in the chips, toned by r7 (noise)
-  SB, 7, 0, S(0.5), B(0.5), SHADE, 7,
+  SB, 7, 0, S(4.0), B(0.5), SHADE, 7,  // dark seam floor, not the bevel
   SB, 7, 3, S(0.75), B(-0.3125), TO, 7, 1, G(0.22), GLOSS, 7,  // roughness: paint .60, grime .85, steel .22
   METAL, 1,
   NORMAL, 6, 20, END,
