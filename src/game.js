@@ -56,14 +56,18 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     gl.uniform1i(u('AB'[i]), i);
   }
 
-  // One linear, repeating detail map for all non-luminous surfaces.
-  const D = gl.TEXTURE_2D;
-  gl.activeTexture(gl.TEXTURE4);
-  gl.bindTexture(D, gl.createTexture());
-  gl.texImage2D(D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE,
-      new Uint8Array(M, e.ptr(5), 256 * 256 * 4));
+  // Linear RGBA8 images from wasm: the repeating detail map for all
+  // non-luminous surfaces, and the contact map (no mipmaps).
+  const D = gl.TEXTURE_2D, image = (unit, name, i, w, h) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(D, gl.createTexture());
+    gl.texImage2D(D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(M, e.ptr(i), w * h * 4));
+    gl.uniform1i(u(name), unit);
+  };
+  image(4, 'D', 5, 256, 256);
   gl.generateMipmap(D);
-  gl.uniform1i(u('D'), 4);
+  image(5, 'C', 6, 256, 512);
+  gl.texParameteri(D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 
   // Bounce light: a grid of probes (see main.c), blended by the hardware.
   const T3 = gl.TEXTURE_3D;
