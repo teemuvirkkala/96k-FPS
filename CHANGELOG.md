@@ -2,6 +2,21 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.4-alpha
+
+Gloss varies with wear, dust and oil.
+
+- Material programs set gloss from perceptual roughness: `G(r)` gives the byte the shader
+  decodes, and the new `TO` operator blends a register towards it under a mask.
+- Deck: paint at roughness 0.60, 0.35 where feet wear the plate faces, bare steel bumps
+  0.22, grime 0.85, and now and then a fresh oil patch at 0.10. The deck is no longer
+  near mirror-like everywhere.
+- Pipes: worn steel at 0.45, polished to 0.22 in streaks, joints 0.60 and dust 0.85 on top.
+  The pipe sweep starts on top so the texture knows which side faces up.
+- Wall grime and worn hazard paint follow the same scale: paint 0.60, grime 0.85, bare
+  steel 0.25. Colour and metalness are unchanged.
+- 11,616 bytes of the 98,304-byte budget (+104).
+
 ## 0.3.3-alpha
 
 The deck and walls no longer repeat every 2 m, and dirt gathers in the seams.
