@@ -24,7 +24,13 @@ models need a shading model that matches real materials.
 - **Light units:** light colours sent to the shader include the factor pi, so a Lambert
   surface reflects `albedo × colour × cos` and the GGX term is multiplied by pi.
 - **Light shape:** each light sits at its panel and emits downwards with a cosine falloff.
-  The highlight widens with the panel's apparent size (alpha + 0.3 / distance).
+  Since 0.3.12-alpha the highlight treats the panel as a 1.2 x 0.6 m rectangle (the diffuser
+  inside the 1.4 x 0.7 m housing): the half vector points at the point on it nearest the
+  reflected ray (Karis's representative point), and the GGX peak is scaled by
+  (alpha / alpha')² with alpha' = alpha + 0.2 / distance, so the lobe keeps about the energy
+  of a sampled panel (within about 10% at roughness 0.22, 0.45 and 0.85; the old
+  alpha + 0.3 / distance lobe was 15-40% too bright). Alpha is at least 0.02 against
+  fireflies. Diffuse light and shadows still come from the panel's centre.
 - **Specular anti-aliasing:** roughness grows with the screen-space change of the normal
   (after Kaplanyan), so normal-mapped gloss does not sparkle on phones.
 - **Fill light and tone mapping:** a fill light, brighter from below, stands in for bounce

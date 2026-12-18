@@ -2,6 +2,16 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.12-alpha
+
+- Panel highlights on glossy surfaces take the shape of the 1.2 x 0.6 m diffuser: the
+  specular half vector points at the point on the panel nearest the reflected ray, and the
+  lobe is normalised so its energy stays within about 10% of a sampled panel at roughness
+  0.22, 0.45 and 0.85 (the old point lobe was 15-40% too bright). Highlights on pipes
+  stretch along the panel; sharp spots on the deck are a little dimmer and broader. Diffuse
+  light, shadows, dimming and flicker are unchanged ([ADR-0005](docs/adr/0005-metallic-roughness-shading.md)).
+- 14,001 bytes of the 98,304-byte budget (+66).
+
 ## 0.3.11-alpha
 
 Restrained bloom on the light panels, strips and bright highlights
