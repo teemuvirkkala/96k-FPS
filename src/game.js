@@ -45,7 +45,11 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     return o + s * 4;
   }, 0);
 
-  const af = gl.getExtension('EXT_texture_filter_anisotropic');
+  // 8x anisotropic filtering on both arrays, or what the device allows. The
+  // detail map gets trilinear filtering but no AF, and no mip bias anywhere:
+  // neither helped on the oblique deck (issue #34).
+  const af = gl.getExtension('EXT_texture_filter_anisotropic'),
+      aniso = af && Math.min(8, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
   for (let i = 0; i < 2; i++) {
     const T = gl.TEXTURE_2D_ARRAY;
     gl.activeTexture(gl.TEXTURE0 + i);
@@ -55,7 +59,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
         new Uint8Array(M, e.ptr(i), 8 * 512 * 512 * 4));
     gl.generateMipmap(T);
     gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    if (af) gl.texParameterf(T, af.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    if (af) gl.texParameterf(T, af.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
     gl.uniform1i(u('AB'[i]), i);
   }
 
@@ -68,6 +72,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     gl.uniform1i(u(name), unit);
   };
   image(4, 'D', 5, 256, 256);
+  gl.texParameteri(D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.generateMipmap(D);
   image(5, 'C', 6, 256, 512);
   gl.texParameteri(D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);

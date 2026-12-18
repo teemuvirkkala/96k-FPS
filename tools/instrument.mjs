@@ -11,7 +11,7 @@ export function instrument(game) {
   replace('gl.SRGB8_ALPHA8, 512, 512', 'gl.SRGB8_ALPHA8, side, side');
   replace('0, 0, 0, 0, 512, 512', '0, 0, 0, 0, side, side');
   replace('8 * 512 * 512', '8 * side * side');
-  replace('if (af) gl.texParameterf(T, af.TEXTURE_MAX_ANISOTROPY_EXT, 8);', 'capture.filter(gl, af, T);');
+  replace('if (af) gl.texParameterf(T, af.TEXTURE_MAX_ANISOTROPY_EXT, aniso);', 'capture.filter(gl, af, T);');
   replace('gl.generateMipmap(D);', 'gl.generateMipmap(D); capture.filter(gl, af, D);');
   replace('e.frame(dt, sx, sz, lookX, lookY, w / h);', 'capture.camera(e, F, w / h);');
   replace('    requestAnimationFrame(loop);', '');

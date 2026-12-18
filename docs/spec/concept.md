@@ -160,6 +160,11 @@ two slopes and a height for colour and gloss. The tile repeats four times on car
 eight times on the larger wall and floor tiles. Panels and strips that emit light skip
 the effect. The detail map costs about 0.33 MiB on the GPU including mipmaps.
 The canvas pixel ratio cap is 2, up to 78% more pixels than the previous cap of 1.5.
+Since 0.3.16-alpha the detail map is filtered trilinearly (it took the nearest texel within
+each mip level) and the arrays' 8x anisotropic filtering is clamped to the device's limit.
+Measured alone, AF on the detail map, 16x AF and a mip bias of −0.25 or −0.5 did not reduce
+shimmer ([ADR-0013](../adr/0013-texture-filtering.md)). Frame time on real GPUs is still to be
+checked.
 
 Since 0.3.3-alpha the deck and wall panels are shuffled and mirrored per 1 m panel in the
 shader, with a tone per panel and a broad wave, so the 2 m textures do not visibly repeat

@@ -5,7 +5,7 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.3.15-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
+**Version 0.3.16-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
 floor costs before any content is planned.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
@@ -18,10 +18,10 @@ floor costs before any content is planned.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 764 | 764 |
-| JS + shaders | 10,528 | 4,775 |
+| JS + shaders | 10,659 | 4,798 |
 | wasm | 15,071 | 8,041 |
-| Payload (JS + wasm together) | 25,602 | 13,590 |
-| **dist/index.html** | | **14,354 (14.6% of the budget)** |
+| Payload (JS + wasm together) | 25,733 | 13,618 |
+| **dist/index.html** | | **14,382 (14.6% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -37,7 +37,8 @@ colour, gloss, metalness, a normal map and emission. All eight material programs
 dust and oil: worn deck paint and polished steel are smoother, grime and dust are matte, and
 now and then the deck has a patch of fresh oil. Wall panel seams are narrow machined grooves with a dark floor between two lit bevels, and grime keeps close to them. Paint chips off the raised edges of wall
 panels and cargo corrugation to bare steel, with a little rust on dirty cargo. A shared 256 x 256 detail texture adds grain, scratches and
-pitting to non-emissive materials. The canvas uses up to 2 device pixels per CSS pixel.
+pitting to non-emissive materials, filtered trilinearly; the arrays add 8x anisotropic filtering
+([ADR-0013](docs/adr/0013-texture-filtering.md)). The canvas uses up to 2 device pixels per CSS pixel.
 On the deck and walls the shader shuffles and mirrors whole
 1 m panels so the 2 m textures do not visibly repeat
 ([ADR-0009](docs/adr/0009-panel-shuffle.md)). The corridor is 4,230 vertices: a vaulted cross-section swept along
@@ -68,7 +69,8 @@ npm run shot    # screenshots in headless Chromium (desktop + Pixel 7); needs Pl
 ```
 
 For fixed-camera screenshots, sampling comparisons and source maps, see
-[material diagnostics](docs/material-diagnostics.md) (`npm run diagnostics`).
+[material diagnostics](docs/material-diagnostics.md) (`npm run diagnostics`, and
+`npm run filtering` for texture filtering and mip bias).
 
 `node tools/build.mjs --debug` keeps the JS readable.
 

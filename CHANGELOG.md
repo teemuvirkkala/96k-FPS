@@ -2,6 +2,17 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.16-alpha
+
+- The detail map is filtered trilinearly (it took the nearest texel within a mip level), which
+  reduces shimmer on walls seen at a slant. The arrays' 8x anisotropic filtering is clamped to
+  what the device allows. AF on the detail map, 16x AF and a negative mip bias were measured
+  alone and not adopted ([ADR-0013](docs/adr/0013-texture-filtering.md)). Generated content
+  is unchanged.
+- `npm run filtering` measures each filtering setting: still captures, shimmer over slow walks
+  and pans, and frame time, plus the page with and without the AF extension.
+- 14,382 bytes of the 98,304-byte budget (+28).
+
 ## 0.3.15-alpha
 
 - Sharper wall panel seams at the same 512² resolution and sampling. The groove has a flat
