@@ -43,6 +43,8 @@ void main() {
     w = vec2(i & 1u, i >> 1 & 1u) * 2. - 1.;
     // The lowest wall panels take the tile's lower row, which is dirtier.
     vec2 o = vec2(i >> 2 & 1u, abs(N.x) > .9 && P.y < 2.16 ? 1u : i >> 3 & 1u);
+    // Pair one ribbed plate with one hatch in each tall bay.
+    if (layer == 8.) o.x = mod(G.x, 2.);
     q = (o + .5 + w * (U * 2. - G - .5)) * .5;
     if (layer >= 8.) {
       // The left and right wall UVs run in opposite vertical directions.

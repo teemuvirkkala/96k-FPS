@@ -17,7 +17,7 @@ const load = () => new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).ex
 
 // SHA-256 of the generated textures, vertices, bounce light and contact map. Content changes on purpose
 // change it: update the value with the one this test prints.
-const GOLDEN = '09fef3fa50b3f04a2ba1e43bfca71b0f5ea66e3c372cc4fb9ab94891a79614a2';
+const GOLDEN = 'b905df664a53db2c39924f06ecf4d5cc8645cedf9b6740b8c576b5307ed0d177';
 
 test('the page fits in 96 KiB', () => {
   assert.ok(html.length <= BUDGET, `${html.length} bytes`);
@@ -117,4 +117,19 @@ test('wall plates keep outer grooves and omit merged seams', () => {
     // Sample the plain right-hand panel to avoid the vent slots.
     assert.equal(dark(380, 256), layer === 1);
   }
+});
+
+test('seven wall profiles retain their characteristic contrast', () => {
+  const e = load();
+  e.init();
+  const a = new Uint8Array(e.memory.buffer, e.ptr(0));
+  // Compare red channel samples in the generator's 256-unit tile space.
+  const red = (layer, x, y) => a[4 * ((layer * 512 + 2 * y) * 512 + 2 * x)];
+  assert.ok(red(1, 12, 12) > red(1, 17, 12)); // bolt and socket
+  assert.ok(red(1, 192, 12) > red(1, 192, 18)); // second frame
+  assert.ok(red(1, 64, 192) < red(1, 64, 140)); // recess
+  assert.ok(red(1, 154, 154) < red(1, 192, 192)); // clipped corner
+  assert.ok(red(8, 40, 128) > red(8, 48, 128)); // rib
+  assert.ok(red(8, 220, 128) > red(8, 226, 128)); // handle
+  assert.ok(red(9, 64, 64) > red(9, 96, 64)); // diagonal brace
 });

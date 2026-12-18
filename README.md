@@ -42,7 +42,7 @@ pipes and softer on deck plates ([ADR-0014](docs/adr/0014-material-detail.md)).
 Both samples use trilinear filtering. The arrays add 8x anisotropic filtering
 ([ADR-0013](docs/adr/0013-texture-filtering.md)). The canvas uses up to 2 device pixels per CSS pixel.
 On the deck and walls the shader shuffles and mirrors whole
-1 m panels. Straight side walls also use pairs of tall 1 × 2 m panels and solid 2 × 2 m plates
+1 m panels. Straight side walls also use pairs of ribbed and access-hatch panels (1 × 2 m) and X-braced 2 × 2 m plates
 ([ADR-0009](docs/adr/0009-panel-shuffle.md)). The corridor is 4,878 vertices: a vaulted cross-section swept along
 its length, with ribs, pipes, framed vents, hanging lights, doors and cargo; crates and buttresses have
 chamfered vertical edges. Four lights cast real-time

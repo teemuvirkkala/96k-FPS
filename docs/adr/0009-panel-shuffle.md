@@ -60,3 +60,9 @@ retain the original shuffle.
 Layers 8 and 9 reuse the wall recipe with fewer rows and columns. Keeping
 the texture scale preserves seam widths and vent pitch. The two extra layers
 cost about 5.3 MiB of GPU memory with mipmaps and add two recipe runs at startup.
+
+Each square tile contains a bolted vent, a double frame, a recess and a
+chamfered face. Tall bays pair a ribbed plate with a handled hatch. The
+large plate has diagonal X reinforcement. The generator sculpts these
+profiles in the height field before computing normals, shading the recesses
+and exposed details in the colour map. They share the three wall layers.
