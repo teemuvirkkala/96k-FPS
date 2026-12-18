@@ -18,10 +18,13 @@ for (const [name, options] of [
   ['phone', {...devices['Pixel 7 landscape']}],
 ]) {
   const page = await browser.newPage(options);
+  // A full-resolution Pixel 7 frame can take seconds on software WebGL.
+  // Allow the HUD and screenshot to wait for several queued frames.
+  page.setDefaultTimeout(60000);
   page.on('pageerror', (e) => { failed = true; console.error(name, 'page error:', e.message); });
   page.on('console', (m) => m.type() == 'error' && console.error(name, 'console:', m.text()));
   await page.goto(url);
-  await page.waitForFunction(() => /fps/.test(document.getElementById('h').textContent), null, {timeout: 20000})
+  await page.waitForFunction(() => /fps/.test(document.getElementById('h').textContent))
       .catch(async () => { failed = true; console.error(name, 'HUD:', await page.textContent('#h')); });
   await page.screenshot({path: `${out}${name}-start.png`});
   // Synthetic touches: drag on the right half to turn around, then hold the

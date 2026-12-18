@@ -3,6 +3,10 @@ name = "game"
 edition = "2024"
 publish = false
 
+[features]
+diagnostics = []
+large-maps = ["diagnostics"]
+
 [lib]
 crate-type = ["cdylib"]
 

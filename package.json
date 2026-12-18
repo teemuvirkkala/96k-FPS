@@ -9,7 +9,8 @@
     "build": "node tools/build.mjs",
     "test": "node tools/build.mjs && node --test test/*.test.mjs",
     "serve": "node tools/serve.mjs",
-    "shot": "node tools/shot.mjs"
+    "shot": "node tools/shot.mjs",
+    "diagnostics": "node tools/diagnostics.mjs"
   },
   "devDependencies": {
     "binaryen": "132.0.0",

@@ -13,6 +13,7 @@
 import {execFileSync} from 'node:child_process';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {deflateRawSync, constants} from 'node:zlib';
+import {instrument} from './instrument.mjs';
 import {transformSync} from 'esbuild';
 
 export const BUDGET = 96 * 1024;
@@ -20,17 +21,20 @@ const root = new URL('..', import.meta.url).pathname;
 const at = (p) => root + p;
 const debug = process.argv.includes('--debug');
 const {version} = JSON.parse(readFileSync(at('package.json'), 'utf8'));
-mkdirSync(at('dist'), {recursive: true});
+const diagnostics = process.argv.includes('--diagnostics');
+const output = diagnostics ? 'dist/diagnostics/' : 'dist/';
+mkdirSync(at(output), {recursive: true});
+const features = diagnostics ? ['--features', process.argv.includes('--large') ? 'large-maps' : 'diagnostics'] : [];
 
 // 1. Compile the pinned no_std crate with the wasm target and stack in .cargo/config.toml.
-execFileSync('cargo', ['build', '--release', '--locked', '--target-dir', at('target')], {
+execFileSync('cargo', ['build', '--release', '--locked', ...features, '--target-dir', at('target')], {
   cwd: root, stdio: 'inherit',
 });
 execFileSync(at('node_modules/.bin/wasm-opt'), [
   '-Oz', '--strip-debug', '--strip-producers', '--strip-target-features',
-  at('target/wasm32-unknown-unknown/release/game.wasm'), '-o', at('dist/game.wasm'),
+  at('target/wasm32-unknown-unknown/release/game.wasm'), '-o', at(output + 'game.wasm'),
 ], {stdio: 'inherit'});
-const wasm = readFileSync(at('dist/game.wasm'));
+const wasm = readFileSync(at(output + 'game.wasm'));
 
 // 2. Shaders: drop comments and spaces that GLSL does not need.
 // Preprocessor lines (#version) keep their own line.
@@ -44,7 +48,8 @@ const glsl = (f) => {
 };
 
 // 3. JS with the shaders inlined, minified into one function body.
-const js = transformSync(readFileSync(at('src/game.js'), 'utf8'), {
+const game = readFileSync(at('src/game.js'), 'utf8');
+const js = transformSync(diagnostics ? instrument(game) : game, {
   minify: !debug,
   format: 'iife',
   target: 'es2022',
@@ -71,7 +76,9 @@ const head = '<!doctype html><meta name=viewport content="width=device-width,ini
   `<canvas></canvas><div id=h>loading</div><a id=d href="" download=96k-fps.html></a>` +
   `<script>${boot}</script><plaintext style=display:none>`;
 const html = Buffer.concat([Buffer.from(head), payload]);
-writeFileSync(at('dist/index.html'), html);
+writeFileSync(at(output + 'index.html'), html);
+
+if (diagnostics) process.exit(0);
 
 // 6. Report. Compressed sizes of the parts are measured alone, so they add up
 // to a little more than the payload.
