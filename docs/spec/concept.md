@@ -125,7 +125,9 @@ Moving objects and detailed models are planned, so lighting is split by how it c
    meet the surface below them ([ADR-0010](../adr/0010-contact-map.md)). Still to do: objects
    inside the corridor neither block the probes nor reflect bounce light.
 4. **Post-processing:** bloom on the panels and box-projected reflections of the room.
-   *Bloom done in 0.3.11-alpha ([ADR-0012](../adr/0012-bloom.md)).* Still to do: reflections.
+   *Bloom done in 0.3.11-alpha ([ADR-0012](../adr/0012-bloom.md)).* Since 0.3.12-alpha the
+   direct highlight of each panel has its rectangular shape ([ADR-0005](../adr/0005-metallic-roughness-shading.md)).
+   Still to do: reflections of the room.
 
 ### Look
 
