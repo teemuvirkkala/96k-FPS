@@ -142,7 +142,14 @@ Since 0.3.1-alpha all eight materials use 512 x 512 texels and ten mip levels. R
 widths and heights remain in units of 1/256 of a tile. The two RGBA8 arrays take about
 21.3 MiB on the GPU including mipmaps. Generation runs once at load.
 
-Since 0.3.2-alpha the deck and wall panels are shuffled and mirrored per 1 m panel in the
+In 0.3.2-alpha, a shared 256 x 256 tile adds fine scratches and pitting. The generator
+wraps strokes and height differences at tile edges. A single filtered sample supplies
+two slopes and a height for colour and gloss. The tile repeats four times on cargo and
+eight times on the larger wall and floor tiles. Panels and strips that emit light skip
+the effect. The detail map costs about 0.33 MiB on the GPU including mipmaps.
+The canvas pixel ratio cap is 2, up to 78% more pixels than the previous cap of 1.5.
+
+Since 0.3.3-alpha the deck and wall panels are shuffled and mirrored per 1 m panel in the
 shader, with a tone per panel and a broad wave, so the 2 m textures do not visibly repeat
 ([ADR-0009](../adr/0009-panel-shuffle.md)). Grime gathers in their seams and around the
 tread bumps, and the lowest wall panels are dirtier.

@@ -17,7 +17,7 @@ const load = () => new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).ex
 
 // SHA-256 of the generated textures, vertices and bounce light. Content changes on purpose
 // change it: update the value with the one this test prints.
-const GOLDEN = '91186dfbde89d65ffa50e68058af04aecd986f6f885606ca30e86b6f2bdb59b2';
+const GOLDEN = '45a647d3dcb6f529e63c4367b18f27a18e4efc86424eaeeb499585e7c6412202';
 
 test('the page fits in 96 KiB', () => {
   assert.ok(html.length <= BUDGET, `${html.length} bytes`);
@@ -35,6 +35,7 @@ test('generation gives the same bytes every time', () => {
     return createHash('sha256')
         .update(mem.subarray(e.ptr(0), e.ptr(0) + textureBytes))
         .update(mem.subarray(e.ptr(1), e.ptr(1) + textureBytes))
+        .update(mem.subarray(e.ptr(5), e.ptr(5) + 256 * 256 * 4))
         .update(mem.subarray(e.ptr(2), e.ptr(2) + nv * 9 * 4))
         .update(mem.subarray(e.ptr(4), e.ptr(4) + 27 * 6 * 13 * 4 * 4))
         .digest('hex');

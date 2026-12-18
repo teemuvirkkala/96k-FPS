@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
-## 0.3.2-alpha
+## 0.3.3-alpha
 
 The deck and walls no longer repeat every 2 m, and dirt gathers in the seams.
 
@@ -12,9 +12,15 @@ The deck and walls no longer repeat every 2 m, and dirt gathers in the seams.
 - Grime from broad and fine noise collects in the seams and around the deck's tread bumps,
   in patches; most of each panel stays clean. The lowest wall panels are dirtier. The old
   stains that covered whole panels are gone.
-- Mean wall colour 5% darker, deck 6% lighter, so the bounce light changes little.
-- In the CPU renderer a frame takes about 279 ms instead of 258 ms (1280 x 720).
-- 11,097 bytes of the 98,304-byte budget (+418).
+- In the CPU renderer a frame takes about 304 ms instead of 279 ms (1280 x 720).
+- 11,512 bytes of the 98,304-byte budget (+424).
+
+## 0.3.2-alpha
+
+- Narrow the bevels on deck plates, wall panels, dark metal and cargo. Sharpen the paint
+  masks around cargo frames and vents independently of the surface normals.
+- Add one shared, mipmapped 256 x 256 detail texture for grain, scratches and pits.
+- Raise the canvas pixel ratio cap from 1.5 to 2 on high-density screens.
 
 ## 0.3.1-alpha
 

@@ -44,7 +44,7 @@ must move together.
 - Only four panels per tile, so a variant can appear twice close together. That looks like two
   similar panels, not a pattern.
 - Other materials can use the same shuffle once their panels are aligned on the tile.
-- In the CPU renderer (1280 x 720) a frame takes about 279 ms against 258 ms; at the Pixel 7
-  viewport about 555 ms against 490 ms. To check on a real phone with the HUD.
+- In the CPU renderer a frame takes about 9% longer: 304 ms against 279 ms at 1280 x 720,
+  767 ms against 700 ms at the Pixel 7 viewport. To check on a real phone with the HUD.
 - Gloss that varies with wear and worn paint on raised edges can reuse the grime noise and
   seam masks in the deck and wall recipes.

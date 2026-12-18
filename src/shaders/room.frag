@@ -6,6 +6,7 @@ precision highp sampler3D;
 in vec3 P, N;
 in vec2 U;
 flat in float M;
+uniform sampler2D D;  // micro slopes and height
 uniform sampler2DArray A;  // albedo (sRGB) + gloss
 uniform sampler2DArray B;  // tangent-space normal x, y + metalness + emission
 uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
@@ -47,10 +48,16 @@ void main() {
   // Tangent frame from screen-space derivatives: no tangents in the vertices.
   vec3 n = normalize(N), d1 = dFdx(P), d2 = dFdy(P);
   vec2 h = (b.xy * 2. - 1.) * w;
+  // Sample before divergent branches. Keep both luminous materials clean.
+  // A cargo face spans about 1 m, most other tiles span 2 m.
+  vec3 micro = texture(D, U * (M == 5. ? 4. : 8.)).rgb - .5;
+  if (M == 4. || M == 7.) micro = vec3(0);
+  a.rgb *= 1. + micro.z * .85;
+  a.a = clamp(a.a + micro.z * .45, 0., 1.);
   vec3 c2 = cross(d2, n), c1 = cross(n, d1);
   vec3 t = c2 * t1.x + c1 * t2.x, s = c2 * t1.y + c1 * t2.y;
   float k = inversesqrt(max(dot(t, t), dot(s, s)));
-  n = normalize(mat3(t * k, s * k, n) * vec3(h, sqrt(max(1. - dot(h, h), 0.))));
+  n = normalize(mat3(t * k, s * k, n) * vec3(h + micro.xy * .45, sqrt(max(1. - dot(h, h), 0.))));
 
   // Metallic-roughness PBR. Gloss 0..1 maps to perceptual roughness 1..0.08.
   // Light colours include the factor pi, so diffuse is just the albedo.
