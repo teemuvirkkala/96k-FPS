@@ -184,7 +184,7 @@ static void run(int m, const u8 *p) {
 // Material programs. Register use is noted in the comments.
 static const u8 materials[] = {
   // 0 deck: 1 m floor plates with a raised tread, worn to bare metal on top
-  BRICK, 0, 2, 2, 2, 5, 0, 0,           // r0 plate shape
+  BRICK, 0, 2, 2, 3, 2, 0, 0,           // r0 plate shape
   BRICK, 1, 2, 2, 2, 5, 0, 1,           // r1 plate id
   DOTS, 2, 24,
   SB, 2, 2, S(-4), B(1.4), MUL, 2, 2, 0,   // r2 tread bumps inside the plates
@@ -199,9 +199,9 @@ static const u8 materials[] = {
   NORMAL, 4, 24, END,
 
   // 1 wall panels: painted 1 m panels with a raised centre, some with vents
-  BRICK, 0, 2, 2, 3, 4, 0, 0,           // r0 panel seams
+  BRICK, 0, 2, 2, 4, 2, 0, 0,           // r0 panel seams
   BRICK, 1, 2, 2, 3, 4, 0, 1,           // r1 panel id
-  BRICK, 2, 2, 2, 18, 8, 0, 0,          // r2 raised centre
+  BRICK, 2, 2, 2, 21, 2, 0, 0,          // r2 raised centre
   STRIPE, 3, 0, 48,
   SB, 3, 3, S(-8), B(3.9),              // r3 slots
   SB, 4, 1, S(5), B(-4), SB, 4, 4, S(4), B(0), MUL, 4, 4, 2,  // r4 vents: id over 0.8, one in four
@@ -209,14 +209,14 @@ static const u8 materials[] = {
   SB, 6, 0, S(.4), B(0), SB, 7, 2, S(.4), B(0), ADD, 6, 6, 7,
   SB, 7, 0, S(0), B(0), MIX, 6, 6, 7, 5,   // r6 height, sunk at the openings
   COLOR, 1, 140, 142, 140, 170, 172, 168,
-  PAINT, 5, 5, 20, 22, 24, 20, 22, 24,
+  SB, 5, 5, S(3), B(-1), PAINT, 5, 5, 20, 22, 24, 20, 22, 24,
   NOISE, 7, 4, 5, 71, SB, 7, 7, S(-1.2), B(1.6), SHADE, 7,  // grime
   SB, 7, 0, S(.5), B(.5), SHADE, 7,
   SB, 7, 0, S(0), B(.45), GLOSS, 7,
   NORMAL, 6, 20, END,
 
   // 2 dark metal: ribs, frames, fixtures; plates with rivets along the seams
-  BRICK, 0, 1, 2, 2, 4, 0, 0,           // r0 plates
+  BRICK, 0, 1, 2, 3, 2, 0, 0,           // r0 plates
   BRICK, 1, 1, 2, 14, 1, 0, 0,          // r1 away from the seams
   DOTS, 2, 16,
   SB, 2, 2, S(-5), B(1.5),
@@ -246,11 +246,12 @@ static const u8 materials[] = {
   NORMAL, 0, 12, END,
 
   // 5 cargo container: corrugated orange panel in a metal frame
-  BRICK, 0, 1, 1, 22, 10, 0, 0,         // r0 inside of the frame
+  BRICK, 0, 1, 1, 26, 2, 0, 0,         // r0 inside of the frame
   STRIPE, 1, 10, 0,                     // r1 corrugation
   NOISE, 2, 8, 5, 101,                  // r2 wear
-  SB, 3, 0, S(-1), B(1),                // r3 frame mask
-  SB, 4, 1, S(.6), B(0), MUL, 4, 4, 0, ADD, 4, 4, 3,  // r4 height
+  SB, 3, 0, S(-4), B(2.5),              // r3 paint cut, independent of the bevel
+  SB, 4, 1, S(.6), B(0), MUL, 4, 4, 0,
+  SB, 5, 0, S(-1), B(1), ADD, 4, 4, 5,  // r4 height
   COLOR, 2, 160, 70, 22, 196, 96, 30,
   PAINT, 2, 3, 60, 62, 66, 84, 86, 90,
   SB, 5, 2, S(-1.2), B(1.5), SHADE, 5,
@@ -636,6 +637,36 @@ static void row(int r, float x, float y, float z, float w) {
   fr[r] = x; fr[4 + r] = y; fr[8 + r] = z; fr[12 + r] = w;
 }
 
+// Shared detail tile. Reuse a material register as a scratch height field.
+// Wrap strokes and differences across both edges so mipmaps tile cleanly.
+static u8 detail[256 * 256 * 4];
+static int pixel(int x, int y) { return (x & 255) + (y & 255) * 256; }
+
+static void make_detail(void) {
+  float *h = reg[0];
+  for (int i = 0; i < 65536; i++) h[i] = .45f + .1f * rnd(i, 0, 1);
+  for (int i = 0; i < 640; i++) {
+    // Short, isolated pits and longer scored lines of varying depth.
+    float x = 256 * rnd(i, 1, 1), y = 256 * rnd(i, 2, 1);
+    float a = 2 * PI * rnd(i, 3, 1), depth = .12f + .3f * rnd(i, 4, 1);
+    int len = i < 48 ? 8 + (int)(48 * rnd(i, 5, 1)) : 1;
+    for (int j = 0; j < len; j++) {
+      int p = pixel((int)flo(x), (int)flo(y));
+      h[p] = mn(h[p], .5f - depth);
+      x += cs(a);
+      y += sn(a);
+    }
+  }
+  for (int i = 0; i < 65536; i++) {
+    int x = i % 256, y = i / 256;
+    u8 *d = detail + 4 * i;
+    d[0] = 255 * (.5f + h[pixel(x - 1, y)] - h[pixel(x + 1, y)]);
+    d[1] = 255 * (.5f + h[pixel(x, y - 1)] - h[pixel(x, y + 1)]);
+    d[2] = 255 * h[i];
+    d[3] = 255;
+  }
+}
+
 EXPORT(init) int init(void) {
   const u8 *p = materials;
   for (int m = 0; m < NMAT; m++) {
@@ -643,6 +674,7 @@ EXPORT(init) int init(void) {
     while (*p != END) p += param_count[*p] + 1;
     p++;
   }
+  make_detail();
   build();
   for (int b = 0; b < 3; b++) {  // direct light, then two bounces
     __builtin_memcpy(prev, probe, sizeof probe);
@@ -651,9 +683,9 @@ EXPORT(init) int init(void) {
   return nv;
 }
 
-// 0: albedo layers, 1: normal layers, 2: vertices, 3: frame data, 4: probes
+// 0: albedo layers, 1: normal layers, 2: vertices, 3: frame data, 4: probes, 5: detail
 EXPORT(ptr) void *ptr(int i) {
-  void *a[] = {albedo, normals, verts, fr, probe};
+  void *a[] = {albedo, normals, verts, fr, probe, detail};
   return a[i];
 }
 

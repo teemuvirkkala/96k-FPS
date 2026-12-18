@@ -56,6 +56,15 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     gl.uniform1i(u('AB'[i]), i);
   }
 
+  // One linear, repeating detail map for all non-luminous surfaces.
+  const D = gl.TEXTURE_2D;
+  gl.activeTexture(gl.TEXTURE4);
+  gl.bindTexture(D, gl.createTexture());
+  gl.texImage2D(D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+      new Uint8Array(M, e.ptr(5), 256 * 256 * 4));
+  gl.generateMipmap(D);
+  gl.uniform1i(u('D'), 4);
+
   // Bounce light: a grid of probes (see main.c), blended by the hardware.
   const T3 = gl.TEXTURE_3D;
   gl.activeTexture(gl.TEXTURE3);
@@ -139,7 +148,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       const t = touches[id];
       if (t[4]) sx += (t[0] - t[2]) / 50, sz -= (t[1] - t[3]) / 50;
     }
-    const r = Math.min(devicePixelRatio, 1.5);
+    const r = Math.min(devicePixelRatio, 2);
     const w = c.clientWidth * r | 0, h = c.clientHeight * r | 0;
     if (c.width != w || c.height != h) c.width = w, c.height = h;
     e.frame(dt, sx, sz, lookX, lookY, w / h);

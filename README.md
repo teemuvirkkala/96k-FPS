@@ -5,7 +5,7 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.3.1-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
+**Version 0.3.2-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
 floor costs before any content is planned.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
@@ -17,11 +17,11 @@ floor costs before any content is planned.
 
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
-| HTML + boot script | 762 | 762 |
-| JS + shaders | 6,609 | 3,250 |
-| wasm | 11,693 | 6,088 |
-| Payload (JS + wasm together) | 18,305 | 9,930 |
-| **dist/index.html** | | **10,692 (10.9% of the budget)** |
+| HTML + boot script | 763 | 763 |
+| JS + shaders | 6,992 | 3,376 |
+| wasm | 12,427 | 6,381 |
+| Payload (JS + wasm together) | 19,422 | 10,362 |
+| **dist/index.html** | | **11,125 (11.3% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -33,7 +33,9 @@ payload as text, which turns many of its bytes into two or three
 What Phase 0 generates: eight 512 x 512 materials (deck plates, wall panels, riveted dark
 metal, pipe steel, light panels, cargo containers, hazard stripes, light strips), each with
 colour, gloss, metalness, a normal map and emission. All eight material programs together are
-556 bytes before compression. The corridor is 3,870 vertices: a vaulted cross-section swept along
+566 bytes before compression. A shared 256 x 256 detail texture adds grain, scratches and
+pitting to non-emissive materials. The canvas uses up to 2 device pixels per CSS pixel.
+The corridor is 3,870 vertices: a vaulted cross-section swept along
 its length, with ribs, pipes, hanging lights, doors and cargo. Four lights cast real-time
 shadows, and bounce light is baked into a grid of probes at load
 ([ADR-0008](docs/adr/0008-baked-bounce-light.md)).
