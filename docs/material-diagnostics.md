@@ -33,6 +33,7 @@ between baseline and unlit to see what the shadows hide.
 |---|---|
 | baseline, repeat | 512² generator, 8× AF on the two arrays, default detail sampling, RGBA16F and bloom |
 | unlit | Sampled albedo with panel tint and detail, gamma encoded for viewing without lighting, haze, bloom, exposure or tone mapping |
+| roughness | Perceptual roughness `1 - 0.92 * gloss` from the sampled gloss and detail, before specular anti-aliasing, shown linearly without lighting or tone mapping |
 | no-detail | Zero micro slopes and height |
 | linear, nearest | Base arrays and detail locked to mip zero, AF off, matching minification and magnification filters |
 | af16 | 16× AF on both arrays and detail, trilinear detail |

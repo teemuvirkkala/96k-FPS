@@ -90,7 +90,7 @@ const browser = await chromium.launch({args: ['--enable-unsafe-swiftshader', '--
 try {
   report.browser = browser.version();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  for (const mode of ['baseline', 'repeat', 'unlit', 'no-detail', 'linear', 'nearest',
+  for (const mode of ['baseline', 'repeat', 'unlit', 'roughness', 'no-detail', 'linear', 'nearest',
     'af16', 'bias', 'no-bloom', '2x', 'large']) await run(browser, mode);
   writeFileSync(manifest, JSON.stringify(report, null, 2) + '\n');
   console.log(report.renderer, manifest);
