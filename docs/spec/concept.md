@@ -190,6 +190,12 @@ and 10% saturated accents by visible area. The glow is tinted by the colour squa
 mapping keeps saturated colours such as amber from washing out to pale yellow. The panel
 diffuser texture is neutral white.
 
+The bake carries each fixture's colour: `direct()` in `src/lib.rs` adds every lamp's steady
+output (`steady()`) times its palette entry per channel, and both bounce passes propagate the
+three channels. The panels are not part of the corridor shell the bake's rays hit, so their
+glow is tinted only once, in `room.frag`; the light strips' cyan emission enters the bake
+through their material's mean and no fixture tints it. Flicker stays in the frame data only.
+
 Next, roughly in order of effect:
 
 1. **Grime by position:** dirt that gathers in corners and under pipes, from world position
