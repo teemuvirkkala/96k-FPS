@@ -187,14 +187,19 @@ static const u8 materials[] = {
   BRICK, 0, 2, 2, 3, 2, 0, 0,           // r0 plate shape
   BRICK, 1, 2, 2, 2, 5, 0, 1,           // r1 plate id
   DOTS, 2, 24,
+  SB, 6, 2, S(-2.5), B(1.25),           // r6 near a bump
   SB, 2, 2, S(-4), B(1.4), MUL, 2, 2, 0,   // r2 tread bumps inside the plates
-  NOISE, 3, 8, 5, 61,                   // r3 dirt
   SB, 4, 2, S(.25), B(0), ADD, 4, 4, 0,    // r4 height
   COLOR, 1, 66, 70, 76, 88, 92, 100,
-  PAINT, 2, 2, 130, 132, 136, 130, 132, 136,
-  SB, 5, 3, S(-1), B(1.45), SHADE, 5,
+  // Grime: broad and fine noise, kept to the seams and the bumps' feet.
+  NOISE, 3, 4, 3, 61, SB, 3, 3, S(2), B(-.5),
+  NOISE, 5, 32, 2, 62, SB, 5, 5, S(.375), B(0), ADD, 3, 3, 5,  // r3 dirt
+  BRICK, 5, 2, 2, 1, 40, 0, 0, SB, 5, 5, S(-1), B(1), ADD, 5, 5, 6,  // r5 near a seam or bump
+  ADD, 5, 5, 3, SB, 5, 5, S(2.5), B(-3.25),
+  PAINT, 3, 5, 46, 45, 43, 70, 67, 62,
+  PAINT, 2, 2, 130, 132, 136, 130, 132, 136,  // bare metal on the bumps
   SB, 5, 0, S(.5), B(.5), SHADE, 5,     // dark seams
-  SB, 5, 3, S(-1.2), B(1.25), GLOSS, 5,
+  SB, 5, 3, S(-.625), B(1.1), GLOSS, 5,
   METAL, 2,
   NORMAL, 4, 24, END,
 
@@ -210,7 +215,11 @@ static const u8 materials[] = {
   SB, 7, 0, S(0), B(0), MIX, 6, 6, 7, 5,   // r6 height, sunk at the openings
   COLOR, 1, 140, 142, 140, 170, 172, 168,
   SB, 5, 5, S(3), B(-1), PAINT, 5, 5, 20, 22, 24, 20, 22, 24,
-  NOISE, 7, 4, 5, 71, SB, 7, 7, S(-1.2), B(1.6), SHADE, 7,  // grime
+  NOISE, 3, 4, 3, 71, SB, 3, 3, S(2), B(-.5),
+  NOISE, 4, 32, 2, 72, SB, 4, 4, S(.375), B(0), ADD, 3, 3, 4,  // r3 dirt
+  BRICK, 4, 2, 2, 2, 40, 0, 0, SB, 4, 4, S(-1), B(1),  // r4 near a seam
+  BRICK, 5, 1, 2, 0, 0, 0, 1, SB, 5, 5, S(-1.25), B(1.1), ADD, 4, 4, 5,  // more in row 1 (low walls)
+  ADD, 3, 3, 4, SB, 3, 3, S(2.5), B(-3.625), SB, 3, 3, S(-.375), B(1), SHADE, 3,  // grime
   SB, 7, 0, S(.5), B(.5), SHADE, 7,
   SB, 7, 0, S(0), B(.45), GLOSS, 7,
   NORMAL, 6, 20, END,

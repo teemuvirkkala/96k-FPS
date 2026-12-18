@@ -16,12 +16,38 @@ uniform vec4 L[8];         // 4 x (light position, radius), 4 x (light colour ti
 out vec4 o;
 
 void main() {
-  vec3 q = vec3(U, M);
-  vec4 a = texture(A, q), b = texture(B, q);
+  // Deck and wall panels (layers 0 and 1) break the 2 m repeat: each 1 m panel
+  // shows one of its tile's four panels, maybe mirrored, picked by a hash of
+  // where it is, and gets its own tone plus a broad wave of light and dark.
+  // Seams stay in place.
+  vec2 t1 = dFdx(U), t2 = dFdy(U), w = vec2(1), q = U, G = floor(U * 2.);
+  float K = 1.;
+  if (M < 2.) {
+    // Both walls, the vault and the end walls share coordinates: tell them apart.
+    uvec2 c = uvec2(G + 64. + 128. * step(vec2(0, .001), vec2(P.x, -N.y)) + vec2(256. * step(0., N.z), 0));
+    uint i = c.x * 0x9e3779b1u ^ c.y * 0x85ebca6bu;
+    i ^= i >> 15; i *= 0x2c1b3c6du; i ^= i >> 12;
+    w = vec2(i & 1u, i >> 1 & 1u) * 2. - 1.;
+    // The lowest wall panels take the tile's lower row, which is dirtier.
+    vec2 o = vec2(i >> 2 & 1u, abs(N.x) > .9 && P.y < 2.16 ? 1u : i >> 3 & 1u);
+    q = (o + .5 + w * (U * 2. - G - .5)) * .5;
+    K = (.93 + float(i >> 8 & 255u) / 1820.)
+      * (1. + .08 * sin(dot(P, vec3(.73, 1.17, .51))) * sin(dot(P, vec3(-.41, .67, 1.31))));
+  }
+  vec3 Q = vec3(q, M);
+  vec4 a = texture(A, Q), b = texture(B, Q);
+  // Where q jumps within a 2 x 2 block of pixels (at seams), the hardware would
+  // pick the smallest mip level. Sample again there with the gradients of the
+  // unshuffled coordinates; textureGrad everywhere costs much more.
+  if (dot(fwidth(q) - fwidth(U), vec2(1)) > .1) {
+    a = textureGrad(A, Q, t1 * w, t2 * w);
+    b = textureGrad(B, Q, t1 * w, t2 * w);
+  }
+  a.rgb *= K;
 
   // Tangent frame from screen-space derivatives: no tangents in the vertices.
   vec3 n = normalize(N), d1 = dFdx(P), d2 = dFdy(P);
-  vec2 t1 = dFdx(U), t2 = dFdy(U), h = b.xy * 2. - 1.;
+  vec2 h = (b.xy * 2. - 1.) * w;
   // Sample before divergent branches. Keep both luminous materials clean.
   // A cargo face spans about 1 m, most other tiles span 2 m.
   vec3 micro = texture(D, U * (M == 5. ? 4. : 8.)).rgb - .5;

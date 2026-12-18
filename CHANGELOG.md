@@ -2,6 +2,19 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.3-alpha
+
+The deck and walls no longer repeat every 2 m, and dirt gathers in the seams.
+
+- Each 1 m wall and deck panel shows one of its tile's four panels, maybe mirrored, with its
+  own tone and a broad wave of light and dark ([ADR-0009](docs/adr/0009-panel-shuffle.md)).
+  Vents and stains no longer line up along the corridor. Seams stay aligned.
+- Grime from broad and fine noise collects in the seams and around the deck's tread bumps,
+  in patches; most of each panel stays clean. The lowest wall panels are dirtier. The old
+  stains that covered whole panels are gone.
+- In the CPU renderer a frame takes about 304 ms instead of 279 ms (1280 x 720).
+- 11,512 bytes of the 98,304-byte budget (+424).
+
 ## 0.3.2-alpha
 
 - Narrow the bevels on deck plates, wall panels, dark metal and cargo. Sharpen the paint
