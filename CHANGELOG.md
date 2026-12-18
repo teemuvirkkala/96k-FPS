@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.9-alpha
+
+- Shorten the corridor lights’ reach to 12 m and dim two fixtures to separate
+  the pools of light. The bounce bake uses each lamp’s steady output.
+
 ## 0.3.8-alpha
 
 - Port the WebAssembly generator from C to `no_std` Rust. Generated content and the

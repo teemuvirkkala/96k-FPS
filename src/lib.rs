@@ -1050,6 +1050,13 @@ type Vec3 = [f32; 3];
 const ORG: Vec3 = [-6., 0.3, -12.];
 const STP: Vec3 = [1.5, 1.18, 2.];
 const LI: f32 = 12.;
+const RADIUS: f32 = 12.;
+
+// Bake the steady output. Only the live light and diffuser flicker.
+fn steady(i: usize) -> f32 {
+    LI * [1., 0.75, 1., 0.55][i]
+}
+
 #[inline(never)]
 fn lpos(i: usize) -> Vec3 {
     [
@@ -1080,14 +1087,14 @@ fn direct(h: &Vec3, n: &Vec3, out: &mut Vec3) {
             l[k] -= h[k];
             d2 += l[k] * l[k];
         }
-        let r = d2 / 225.;
+        let r = d2 / (RADIUS * RADIUS);
         let d = sqr(d2);
         let mut nl = 0.;
         for k in 0..3 {
             nl += n[k] * l[k] / d;
         }
         let w = sat(1. - r * r);
-        let s = LI * w * w / (d2 + 1.) * mx(l[1] / d, 0.) * mx(nl, 0.);
+        let s = steady(i) * w * w / (d2 + 1.) * mx(l[1] / d, 0.) * mx(nl, 0.);
         for j in 0..3 {
             out[j] += s * lcol(i)[j];
         }
@@ -1228,7 +1235,7 @@ impl State {
     }
 }
 
-// View-projection, eye and time, four light positions and radii, four colours.
+// View-projection, eye and time, four light positions and radii, four colours and powers.
 #[unsafe(no_mangle)]
 pub extern "C" fn frame(
     dt: f32,
@@ -1281,7 +1288,7 @@ pub extern "C" fn frame(
     fr[19] = t;
     for i in 0..4 {
         let p = lpos(i);
-        fr[23 + i * 4] = 15.;
+        fr[23 + i * 4] = RADIUS;
         // A failing tube goes dark in bursts, panel and light together.
         let b = if i == 3 && rnd((t * 1.5) as i32, 1, 5) > 0.6 && rnd((t * 15.) as i32, 0, 5) > 0.5
         {
@@ -1291,8 +1298,9 @@ pub extern "C" fn frame(
         };
         for j in 0..3 {
             fr[20 + i * 4 + j] = p[j];
-            fr[36 + i * 4 + j] = LI * lcol(i)[j] * b;
+            fr[36 + i * 4 + j] = lcol(i)[j];
         }
+        fr[39 + i * 4] = steady(i) * b;
     }
     fr.as_ptr()
 }

@@ -17,7 +17,7 @@ const load = () => new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).ex
 
 // SHA-256 of the generated textures, vertices, bounce light and contact map. Content changes on purpose
 // change it: update the value with the one this test prints.
-const GOLDEN = 'bb234be6465ddbe383ffd87f42f959d982566322b3a6bfcaedde02c335dd0c78';
+const GOLDEN = '391dcbf4802ce729c61aa2b50a878fd1be9508f2d13dac30e29a4f4c96603160';
 
 test('the page fits in 96 KiB', () => {
   assert.ok(html.length <= BUDGET, `${html.length} bytes`);
@@ -43,6 +43,26 @@ test('generation gives the same bytes every time', () => {
   });
   assert.equal(hashes[0], hashes[1]);
   assert.equal(hashes[0], GOLDEN, `generated content changed: ${hashes[0]}`);
+});
+
+test('corridor lights keep their gains when the failing tube flickers', () => {
+  const e = load();
+  e.init();
+  const f = new Float32Array(e.memory.buffer, e.ptr(3), 52);
+  const gains = [1, .75, 1, .55];
+  let on = false, off = false;
+  for (let step = 0; step < 200; step++) {
+    e.frame(.05, 0, 0, 0, 0, 16 / 9);
+    const dark = f[51] === 0;
+    off ||= dark;
+    on ||= !dark;
+    for (let i = 0; i < 4; i++) {
+      assert.equal(f[23 + 4 * i], 12);
+      const power = i === 3 && dark ? 0 : 12 * gains[i];
+      assert.ok(Math.abs(f[39 + 4 * i] - power) < 1e-5);
+    }
+  }
+  assert.ok(on && off);
 });
 
 test('the player stays in the corridor and out of buttresses and cargo', () => {
