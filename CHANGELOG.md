@@ -2,6 +2,20 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.14-alpha
+
+- Wall grime stays near the seams: the seam term of the dirt mask fades over 11 recipe units
+  (about 9 cm) instead of 41 (32 cm), with a smaller peak so noise breaks it into patches
+  rather than a dark outline. The lower row, which the lowest wall panels use, keeps more
+  dirt. Shade and gloss follow the same mask, so more clean paint (roughness 0.60) shows.
+- The outer lip's chip band starts at the top of the seam bevel and has its own width
+  (`LIP` in `src/lib.rs`), so chips stay on the raised edge when the seam changes. With a
+  2,0 seam (tested, not shipped) bare steel covers 1.8% of a panel instead of 4.4%; the
+  shipped seam is unchanged at 1.3%. Only the wall material changes; the deck is unchanged.
+- `npm run diagnostics` adds a `roughness` view: perceptual roughness from the sampled gloss
+  and detail, before specular anti-aliasing.
+- 14,350 bytes of the 98,304-byte budget (+3).
+
 ## 0.3.13-alpha
 
 - Chamfer the exposed vertical edges of the crates (2 cm) and buttresses (4 cm) at 45

@@ -180,6 +180,13 @@ clusters with long clean stretches. Cargo chips sit on the corrugation crests; w
 paint is dirtiest some are rust instead (roughness 0.95, not metal). Recessed seams stay
 painted.
 
+Since 0.3.14-alpha wall grime keeps to within about 10 cm of the seams, broken into patches
+by noise, with more on the lowest panels. It used to fade over 32 cm, which looked
+airbrushed even with 1024² maps. The outer lip's chips start at the top of the seam bevel and
+fade over their own width (`SEAM`, `SEAM_BEVEL` and `LIP` in `src/lib.rs`), so a narrower
+seam no longer widens the strip of bare steel. The deck's grime mask is separate (it also
+gathers around the tread bumps and has its own colour) and is unchanged.
+
 Since 0.3.6-alpha crates, buttresses, ribs, doors and the walls darken the bounce light where
 they meet the surface below them ([ADR-0010](../adr/0010-contact-map.md)). A 256 x 512
 top-down map of 5 cm texels, baked from their footprints, holds the signed distance to the

@@ -62,6 +62,7 @@ export function install({mode, side, scale, exportMaps}) {
       }
       if (s.includes('uniform sampler2DArray A')) {
         if (mode == 'unlit') change('o=vec4(c,1);', 'o=vec4(a.rgb,1);');
+        if (mode == 'roughness') change('o=vec4(c,1);', 'o=vec4(vec3(1.-a.a*.92),1);');
         if (mode == 'no-detail') change('if(M==4.||M==7.)micro=vec3(0);', 'micro=vec3(0);');
         if (mode == 'bias') {
           for (const t of ['A', 'B']) change('texture(' + t + ',Q)', 'texture(' + t + ',Q,-.5)');
@@ -72,6 +73,7 @@ export function install({mode, side, scale, exportMaps}) {
         if (mode == 'no-bloom') change('.08*texture(B,U)', '0.*texture(B,U)');
         if (mode == 'unlit') change('o=vec4(c,1);',
             'o=vec4(pow(texelFetch(T,p,0).rgb,vec3(1./2.2)),1);');
+        if (mode == 'roughness') change('o=vec4(c,1);', 'o=vec4(texelFetch(T,p,0).rgb,1);');
       }
       return s;
     },
@@ -100,7 +102,7 @@ export function install({mode, side, scale, exportMaps}) {
       lights = Array.from(F.slice(20));
     },
     ready(loop, gl, hdr) {
-      const expected = {unlit: 2, 'no-detail': 1, bias: 3, 'no-bloom': 1};
+      const expected = {unlit: 2, roughness: 2, 'no-detail': 1, bias: 3, 'no-bloom': 1};
       check(changes == (expected[mode] ?? 0), 'Missing shader variant for ' + mode);
       const info = gl.getExtension('WEBGL_debug_renderer_info');
       const renderer = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
