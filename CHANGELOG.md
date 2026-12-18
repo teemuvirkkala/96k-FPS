@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.2-alpha
+
+- Narrow the bevels on deck plates, wall panels, dark metal and cargo. Sharpen the paint
+  masks around cargo frames and vents independently of the surface normals.
+- Add one shared, mipmapped 256 x 256 detail texture for grain, scratches and pits.
+- Raise the canvas pixel ratio cap from 1.5 to 2 on high-density screens.
+
 ## 0.3.1-alpha
 
 - Generate all eight materials at 512 x 512 with ten mip levels. Keep panel seams, bevels
