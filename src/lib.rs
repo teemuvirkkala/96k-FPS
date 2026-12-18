@@ -593,6 +593,9 @@ fn mx(a: f32, b: f32) -> f32 {
 const FIT: i32 = 2;
 const SOLID: i32 = 4;
 const REST: i32 = 8;
+// Chamfer the four vertical edges at 45 degrees, 2 cm (BV) or 4 cm (BV2) in.
+const BV: i32 = 16;
+const BV2: i32 = 32;
 const FW: f32 = 5.;
 const RW: f32 = 6.;
 const WH: f32 = 3.2;
@@ -639,7 +642,10 @@ impl State {
             self.nv += 1;
         }
     }
-    // Negative material numbers omit a face.
+    // Negative material numbers omit a face. A chamfer trims the sides, cuts
+    // the caps' corners (each cap becomes three quads) and adds a narrow face
+    // per vertical edge, with the side material and the UV of the sides it
+    // joins, so texture scale and the outer bounds stay as they were.
     fn cuboid(
         &mut self,
         x: f32,
@@ -662,6 +668,14 @@ impl State {
         if flags & REST != 0 {
             self.foot(x, y, z, X, Y, Z);
         }
+        let b = mn((flags >> 4) as f32 * 0.02, 0.25 * mn(X - x, Z - z));
+        let uv = |p: &[f32; 3], j: usize| {
+            if flags & FIT != 0 {
+                (p[j] - lo[j]) / (hi[j] - lo[j])
+            } else {
+                p[j] * 0.5
+            }
+        };
         for a in 0..3 {
             for s in 0..2 {
                 let m = if a != 1 {
@@ -678,35 +692,67 @@ impl State {
                 let v = (a + 2) % 3;
                 let mut n = [0.; 3];
                 n[a] = if s == 1 { 1. } else { -1. };
+                // A chamfered cap: strips along z, the outer two with cut corners.
+                for t in 0..if a == 1 && b > 0. { 3 } else { 1 } {
+                    let mut c = [[0.; 9]; 4];
+                    for k in 0..4 {
+                        let mut p = lo;
+                        if s == 1 {
+                            p[a] = hi[a];
+                        }
+                        if k == 1 || k == 2 {
+                            p[u] = hi[u];
+                        }
+                        if k >= 2 {
+                            p[v] = hi[v];
+                        }
+                        if a == 1 && b > 0. {
+                            p[2] = [z, z + b, Z - b, Z][t + (k == 1 || k == 2) as usize];
+                        }
+                        if a == 0 {
+                            p[2] = mx(z + b, mn(Z - b, p[2]));
+                        } else if p[2] == z || p[2] == Z {
+                            p[0] = mx(x + b, mn(X - b, p[0]));
+                        }
+                        c[k] = [
+                            p[0],
+                            p[1],
+                            p[2],
+                            n[0],
+                            n[1],
+                            n[2],
+                            uv(&p, if a == 0 { 2 } else { 0 }),
+                            uv(&p, if a == 1 { 2 } else { 1 }),
+                            m as f32,
+                        ];
+                    }
+                    self.quad(&c);
+                }
+            }
+        }
+        if b > 0. && side >= 0 {
+            for i in 0..4 {
+                // Corner (cx, cz); the face runs from the side facing z to the side facing x.
+                let (sx, sz) = (if i & 1 != 0 { 1. } else { -1. }, if i & 2 != 0 { 1. } else { -1. });
+                let (cx, cz) = (if i & 1 != 0 { X } else { x }, if i & 2 != 0 { Z } else { z });
                 let mut c = [[0.; 9]; 4];
                 for k in 0..4 {
-                    let mut p = lo;
-                    if s == 1 {
-                        p[a] = hi[a];
-                    }
-                    if k == 1 || k == 2 {
-                        p[u] = hi[u];
-                    }
-                    if k >= 2 {
-                        p[v] = hi[v];
-                    }
-                    let uv = |j: usize| {
-                        if flags & FIT != 0 {
-                            (p[j] - lo[j]) / (hi[j] - lo[j])
-                        } else {
-                            p[j] * 0.5
-                        }
-                    };
+                    let e = k == 1 || k == 2;
+                    let p = [
+                        if e { cx } else { cx - sx * b },
+                        if k >= 2 { Y } else { y },
+                        if e { cz - sz * b } else { cz },
+                    ];
                     c[k] = [
                         p[0],
                         p[1],
                         p[2],
-                        n[0],
-                        n[1],
-                        n[2],
-                        uv(if a == 0 { 2 } else { 0 }),
-                        uv(if a == 1 { 2 } else { 1 }),
-                        m as f32,
+                        sx * 0.70710677,
+                        0.,
+                        sz * 0.70710677,
+                        uv(&p, if e { 2 } else { 0 }),
+                        uv(&p, 1),
+                        side as f32,
                     ];
                 }
                 self.quad(&c);
@@ -839,7 +885,7 @@ impl State {
                 2,
                 -1,
                 2,
-                SOLID | REST,
+                SOLID | REST | BV2,
             );
             self.cuboid(
                 -RW,
@@ -851,7 +897,7 @@ impl State {
                 2,
                 -1,
                 2,
-                SOLID | REST,
+                SOLID | REST | BV2,
             );
             self.foot(RW - 0.35, 1.2, z - 0.3, RW, 1.2, z + 0.3); // the rib, on the buttress
             self.foot(-RW, 1.2, z - 0.3, -RW + 0.35, 1.2, z + 0.3);
@@ -945,10 +991,11 @@ impl State {
                 FIT,
             );
         }
-        self.cuboid(2., 0., -7., 3.2, 1.2, -5.8, 5, -1, 5, FIT | SOLID | REST); // cargo
-        self.cuboid(-4., 0., 6., -2.8, 1.2, 7.2, 5, -1, 5, FIT | SOLID | REST);
-        self.cuboid(-3.85, 1.2, 6.15, -2.95, 2.1, 7.05, 5, -1, 5, FIT | REST);
-        self.cuboid(3.3, 0., 8.6, 4.3, 1., 9.6, 5, -1, 5, FIT | SOLID | REST);
+        let k = FIT | SOLID | REST | BV;
+        self.cuboid(2., 0., -7., 3.2, 1.2, -5.8, 5, -1, 5, k); // cargo
+        self.cuboid(-4., 0., 6., -2.8, 1.2, 7.2, 5, -1, 5, k);
+        self.cuboid(-3.85, 1.2, 6.15, -2.95, 2.1, 7.05, 5, -1, 5, FIT | REST | BV);
+        self.cuboid(3.3, 0., 8.6, 4.3, 1., 9.6, 5, -1, 5, k);
 
         // The corridor shell, counter-clockwise seen from +z, so normals point in.
         self.np = 0;
