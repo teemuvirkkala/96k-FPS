@@ -168,21 +168,22 @@ clusters with long clean stretches. Cargo chips sit on the corrugation crests; w
 paint is dirtiest some are rust instead (roughness 0.95, not metal). Recessed seams stay
 painted.
 
-Since 0.3.6-alpha each light fixture has its own colour from a small palette in
-`src/main.c` (`lrgb`, linear RGB): cool white overhead panels (#D6E8FF), a warm service
-light (#FFD6A3) and the failing amber one (#FF8A24). Machinery cyan (#42DAD2) is kept for the
-light strips and emergency red (#FF3020) for alarms. The palette aims at about 70% neutral
-materials, 20% tint from the environment and 10% saturated accents by visible area. Direct
-light, highlights, the bounce bake and the panel's own glow use the same colour; the glow is
-tinted by the colour squared so tone mapping keeps the amber orange instead of pale yellow.
-The panel diffuser texture is neutral white.
+Since 0.3.6-alpha light colours come from a small palette in `src/main.c` (`lrgb`, linear
+RGB) that the lights, the bounce bake and the panel glow share through one lookup. All four
+fixtures are cool white (#D6E8FF). The palette also holds warm service white (#FFD6A3),
+warning amber (#FF8A24), machinery cyan (#42DAD2) and emergency red (#FF3020) for later
+lights; changing a fixture's entry in `tint` recolours its pool, highlights, bounce light and
+glow together. The palette aims at about 70% neutral materials, 20% tint from the environment
+and 10% saturated accents by visible area. The glow is tinted by the colour squared so tone
+mapping keeps saturated colours such as amber from washing out to pale yellow. The panel
+diffuser texture is neutral white.
 
 Next, roughly in order of effect:
 
 1. **Grime by position:** dirt that gathers in corners and under pipes, from world position
    in the shader, and ambient occlusion for objects.
-2. **Haze and coloured accent lights:** fixtures have colours since 0.3.6-alpha; still to do
-   are haze, cyan machinery accents and red emergency lights.
+2. **Haze and coloured accent lights:** the palette is in place since 0.3.6-alpha; still to
+   do are haze and lights that use its warm, amber, cyan and red entries.
 3. **Bloom** on panels and light strips (Lighting, item 4).
 4. **Sweeps along any axis:** vertical pipes, curved corners, door frames.
 

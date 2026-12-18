@@ -19,9 +19,9 @@ floor costs before any content is planned.
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
 | JS + shaders | 7,543 | 3,694 |
-| wasm | 12,904 | 6,687 |
-| Payload (JS + wasm together) | 20,450 | 11,036 |
-| **dist/index.html** | | **11,799 (12.0% of the budget)** |
+| wasm | 12,890 | 6,684 |
+| Payload (JS + wasm together) | 20,436 | 11,032 |
+| **dist/index.html** | | **11,795 (12.0% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -42,7 +42,7 @@ On the deck and walls the shader shuffles and mirrors whole
 1 m panels so the 2 m textures do not visibly repeat
 ([ADR-0009](docs/adr/0009-panel-shuffle.md)). The corridor is 3,870 vertices: a vaulted cross-section swept along
 its length, with ribs, pipes, hanging lights, doors and cargo. Four lights cast real-time
-shadows, each in its own colour (cool white, warm white and amber), and bounce light is baked into a grid of probes at load
+shadows in cool white from a shared colour palette, and bounce light is baked into a grid of probes at load
 ([ADR-0008](docs/adr/0008-baked-bounce-light.md)).
 
 ## Versions

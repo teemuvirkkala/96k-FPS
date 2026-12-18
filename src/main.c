@@ -568,11 +568,14 @@ static const float org[3] = {-6, .3f, -12}, stp[3] = {1.5f, 1.18f, 2};
 static const int cnt[3] = {GX, GY, GZ};
 #define LI 12.f  // light intensity, times pi in the shader's units
 
-// Fixture colours, linear RGB: cool white overhead panels (#D6E8FF), a warm
-// service light (#FFD6A3) and the failing amber one (#FF8A24). Cyan is kept
-// for the strips and red for emergencies. frame() and the bake share them.
-static const float lrgb[3][3] = {{.672f, .807f, 1}, {1, .672f, .366f}, {1, .254f, .018f}};
-static const u8 tint[4] = {0, 1, 0, 2};
+// Light colours, linear RGB: cool white (#D6E8FF), warm service (#FFD6A3),
+// warning amber (#FF8A24), machinery cyan (#42DAD2) and emergency red
+// (#FF3020). All four fixtures are cool white for now; the others are kept
+// for later lights. frame() and the bake share them through lcol().
+static const float lrgb[5][3] = {
+  {.672f, .807f, 1}, {1, .672f, .366f}, {1, .254f, .018f}, {.054f, .701f, .644f}, {1, .03f, .014f},
+};
+static const u8 tint[4] = {0, 0, 0, 0};
 static const float *lcol(int i) { return lrgb[tint[i]]; }
 
 // Adds the direct light from the four panels at point h with normal n to out,

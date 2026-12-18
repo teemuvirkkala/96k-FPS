@@ -4,14 +4,16 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
 ## 0.3.6-alpha
 
-Light fixtures have their own colours.
+Light colours come from a shared palette.
 
-- Two cool white overhead panels, a warm service light and an amber one (the one that
-  flickers), from a small palette in linear RGB. Cyan stays for strips, red for emergencies.
-- Each fixture's light pool, metal highlights, baked bounce light and panel glow share its
-  colour, also while it flickers. The glow is tinted by the colour squared so tone mapping
-  keeps the amber orange. Same four lights and shadow maps.
-- 11,799 bytes of the 98,304-byte budget (+44).
+- A small palette in linear RGB: cool white, warm service white, warning amber, machinery
+  cyan and emergency red. All four fixtures, the flickering one included, are cool white;
+  the other colours are kept for later lights.
+- Each fixture's light pool, metal highlights, baked bounce light and panel glow take their
+  colour from the same lookup, also while it flickers. The glow is tinted by the colour
+  squared so saturated colours keep their hue after tone mapping. The panel diffuser texture
+  is now neutral white. Same four lights and shadow maps.
+- 11,795 bytes of the 98,304-byte budget (+40).
 
 ## 0.3.5-alpha
 
