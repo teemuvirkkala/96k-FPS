@@ -14,7 +14,8 @@ models need a shading model that matches real materials.
 
 - **Shading model:** metallic-roughness PBR in `src/shaders/room.frag`. GGX distribution,
   Schlick Fresnel, Hammon's approximation of height-correlated Smith visibility. Gloss
-  0..1 maps to perceptual roughness 1..0.08 (alpha = roughness squared).
+  0..1 maps to perceptual roughness 1..0.08 (alpha = roughness squared). Material programs
+  give roughness, not gloss: `G(r)` in `src/main.c` is the inverse of the shader's decoding.
 - **Texture channels:**
   - Albedo array: sRGB colour + gloss (unchanged).
   - Normal array: normal x, y + metalness + emission. The shader rebuilds z as

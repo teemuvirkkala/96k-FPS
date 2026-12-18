@@ -59,7 +59,8 @@ void main() {
   float k = inversesqrt(max(dot(t, t), dot(s, s)));
   n = normalize(mat3(t * k, s * k, n) * vec3(h + micro.xy * .45, sqrt(max(1. - dot(h, h), 0.))));
 
-  // Metallic-roughness PBR. Gloss 0..1 maps to perceptual roughness 1..0.08.
+  // Metallic-roughness PBR. Gloss 0..1 maps to perceptual roughness 1..0.08
+  // (main.c's G() is the inverse), before specular anti-aliasing.
   // Light colours include the factor pi, so diffuse is just the albedo.
   vec3 v = normalize(E.xyz - P), dn = fwidth(n);
   vec3 cd = a.rgb * (1. - b.z), f0 = mix(vec3(.04), a.rgb, b.z);

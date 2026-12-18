@@ -49,6 +49,7 @@ static int wrap(int i, int n) { return ((i % n) + n) % n; }
 // Each material is a small register program (see the opcode list below).
 // Eight float registers hold one tileable 512x512 grayscale layer each.
 // COLOR/PAINT/SHADE build the colour; GLOSS, METAL, EMIT and NORMAL fill the rest.
+// Gloss masks are built with TO, which blends a register towards G(roughness).
 // Output per material: albedo RGBA8 (sRGB colour + gloss) and
 // normal RGBA8 (tangent-space normal x and y + metalness + emission).
 // The shader rebuilds the normal's z from x and y.
@@ -67,10 +68,12 @@ static float col[TP * 3];
 static float mean[NMAT][6];
 
 enum { END, NOISE, CELLS, BRICK, ADD, MUL, MIX, SB, COLOR, PAINT, SHADE, GLOSS, EMIT, NORMAL, METAL,
-       STRIPE, DOTS };
+       STRIPE, DOTS, TO };
 // Signed byte parameters for SB: scale in 1/8 steps (to +-16), bias in 1/32 steps (to +-4).
 #define S(x) (u8)(int)((x) * 8)
 #define B(x) (u8)(int)((x) * 32)
+// Gloss byte for perceptual roughness r: the inverse of room.frag's r = 1 - gloss * .92.
+#define G(r) (u8)((1 - (r)) / .92f * 255 + .5f)
 
 // Tileable fractal value noise: base period f lattice cells, o octaves.
 static float noise(float x, float y, int f, int o, u32 seed) {
@@ -116,7 +119,7 @@ static float brick(float x, float y, const u8 *p) {
   return sat((e - p[2]) / (p[3] + 1));
 }
 
-static const u8 param_count[] = {0, 4, 4, 7, 3, 3, 4, 4, 7, 8, 1, 1, 1, 2, 1, 3, 2};
+static const u8 param_count[] = {0, 4, 4, 7, 3, 3, 4, 4, 7, 8, 1, 1, 1, 2, 1, 3, 2, 3};
 
 static void run(int m, const u8 *p) {
   for (int i = 0; i < TP; i++) { col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = .5f; }
@@ -136,6 +139,8 @@ static void run(int m, const u8 *p) {
         case MUL: d[i] = r1[i] * r2[i]; break;
         case MIX: d[i] = lerp(r1[i], r2[i], r3[i]); break;
         case SB: d[i] = sat(r1[i] * (signed char)a[2] / 8.f + (signed char)a[3] / 32.f); break;
+        // Towards the constant a[2] / 255 where the mask r1 is 1.
+        case TO: d[i] = lerp(d[i], a[2] / 255.f, sat(r1[i])); break;
         case COLOR:
         case PAINT: {
           const u8 *k = a + (*p == PAINT ? 2 : 1);
@@ -198,8 +203,14 @@ static const u8 materials[] = {
   ADD, 5, 5, 3, SB, 5, 5, S(2.5), B(-3.25),
   PAINT, 3, 5, 46, 45, 43, 70, 67, 62,
   PAINT, 2, 2, 130, 132, 136, 130, 132, 136,  // bare metal on the bumps
-  SB, 5, 0, S(.5), B(.5), SHADE, 5,     // dark seams
-  SB, 5, 3, S(-.625), B(1.1), GLOSS, 5,
+  SB, 7, 0, S(.5), B(.5), SHADE, 7,     // dark seams
+  // Gloss: paint, smoother where feet wear the plate faces, bare steel on
+  // the bumps, matte grime, and here and there a fresh patch of oil.
+  NOISE, 6, 2, 3, 63, SB, 6, 6, S(3), B(-.75), MUL, 6, 6, 0,  // r6 traffic wear
+  SB, 7, 0, S(0), B(.4375),             // r7 paint, roughness .60
+  TO, 7, 6, G(.35), TO, 7, 2, G(.22), TO, 7, 5, G(.85),
+  NOISE, 6, 4, 4, 64, SB, 6, 6, S(6), B(-3.75), TO, 7, 6, G(.10),  // oil
+  GLOSS, 7,
   METAL, 2,
   NORMAL, 4, 24, END,
 
@@ -221,7 +232,7 @@ static const u8 materials[] = {
   BRICK, 5, 1, 2, 0, 0, 0, 1, SB, 5, 5, S(-1.25), B(1.1), ADD, 4, 4, 5,  // more in row 1 (low walls)
   ADD, 3, 3, 4, SB, 3, 3, S(2.5), B(-3.625), SB, 3, 3, S(-.375), B(1), SHADE, 3,  // grime
   SB, 7, 0, S(.5), B(.5), SHADE, 7,
-  SB, 7, 0, S(0), B(.45), GLOSS, 7,
+  SB, 7, 3, S(.75), B(-.3125), GLOSS, 7,  // roughness: paint .60, grime .85
   NORMAL, 6, 20, END,
 
   // 2 dark metal: ribs, frames, fixtures; plates with rivets along the seams
@@ -238,13 +249,20 @@ static const u8 materials[] = {
   SB, 6, 0, S(0), B(.85), METAL, 6,
   NORMAL, 5, 26, END,
 
-  // 3 pipe: steel with a joint every metre
+  // 3 pipe: steel with a joint every metre; v runs round from the top
   STRIPE, 0, 2, 0,
   SB, 1, 0, S(-12), B(1),               // r1 joints
   NOISE, 2, 16, 4, 91,
   COLOR, 2, 112, 116, 120, 150, 154, 158,
   PAINT, 1, 1, 70, 72, 74, 70, 72, 74,
-  SB, 3, 2, S(.6), B(.3), GLOSS, 3,
+  // Gloss: worn steel polished in streaks, rough joints, dust on top.
+  // The tile repeats every 2 m on every pipe, so no oil here.
+  STRIPE, 4, 0, 1,                      // r4 0 on top, 1 underneath
+  NOISE, 5, 8, 3, 92, SB, 5, 5, S(4), B(-1.5),
+  SB, 6, 4, S(-4), B(1.25), MUL, 6, 6, 5,  // r6 dust
+  SB, 3, 0, S(0), B(.59375),            // r3 worn steel, roughness .45
+  SB, 5, 2, S(2), B(-.5), TO, 3, 5, G(.22),
+  TO, 3, 1, G(.60), TO, 3, 6, G(.85), GLOSS, 3,
   SB, 3, 0, S(0), B(.9), METAL, 3,
   NORMAL, 1, 10, END,
 
@@ -275,7 +293,7 @@ static const u8 materials[] = {
   COLOR, 1, 22, 22, 22, 210, 165, 20,
   PAINT, 2, 3, 110, 112, 116, 130, 132, 136,
   NOISE, 4, 32, 3, 112, SB, 5, 4, S(.5), B(.6), SHADE, 5,
-  SB, 5, 3, S(.5), B(.35), GLOSS, 5,
+  SB, 5, 3, S(.375), B(.4375), GLOSS, 5,  // roughness: paint .60, bare steel .25
   METAL, 3,
   NORMAL, 3, 8, END,
 
@@ -463,7 +481,7 @@ static void build(void) {
   for (int i = 0; i < 6; i++) {
     const float *p = pipes[i];
     np = 0;
-    arc(p[0], p[1], p[2], p[2], 0, 2 * PI, 10, 3, -1);
+    arc(p[0], p[1], p[2], p[2], PI / 2, PI * 2.5f, 10, 3, -1);  // v = 0 on top
     sweep(-RZ, RZ, 0);
   }
   for (int i = 0; i < 6; i++) {  // pipe brackets, between the ribs
