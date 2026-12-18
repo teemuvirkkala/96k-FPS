@@ -52,7 +52,7 @@ async function maps(page, side) {
 
 async function run(browser, mode) {
   console.log(mode);
-  const side = mode == 'large' ? 1024 : 512, scale = mode == '2x' ? 2 : 1;
+  const side = mode.startsWith('large') ? 1024 : 512, scale = mode == '2x' ? 2 : 1;
   const exportMaps = mode == 'baseline' || mode == 'large';
   if (exportMaps) execFileSync(process.execPath, ['tools/build.mjs', '--diagnostics',
     ...(side == 1024 ? ['--large'] : [])], {stdio: 'inherit'});
@@ -90,8 +90,8 @@ const browser = await chromium.launch({args: ['--enable-unsafe-swiftshader', '--
 try {
   report.browser = browser.version();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  for (const mode of ['baseline', 'repeat', 'unlit', 'roughness', 'no-detail', 'linear', 'nearest',
-    'af16', 'bias', 'no-bloom', '2x', 'large']) await run(browser, mode);
+  for (const mode of ['baseline', 'repeat', 'unlit', 'roughness', 'fine-only', 'no-detail', 'linear', 'nearest',
+    'af16', 'bias', 'no-bloom', '2x', 'large', 'large-fine-only']) await run(browser, mode);
   writeFileSync(manifest, JSON.stringify(report, null, 2) + '\n');
   console.log(report.renderer, manifest);
 } finally {

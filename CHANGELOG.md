@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.17-alpha
+
+- Reuse the detail tile at half frequency for larger scores on painted metal, with
+  lighter marks on deck plates and lengthwise wear on pipes. Generated maps are
+  unchanged ([ADR-0014](docs/adr/0014-material-detail.md)).
+- 14,470 bytes of the 98,304-byte budget (+88).
+
 ## 0.3.16-alpha
 
 - The detail map is filtered trilinearly (it took the nearest texel within a mip level), which

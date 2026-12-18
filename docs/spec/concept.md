@@ -155,7 +155,7 @@ widths and heights remain in units of 1/256 of a tile. The two RGBA8 arrays take
 21.3 MiB on the GPU including mipmaps. Generation runs once at load.
 
 In 0.3.2-alpha, a shared 256 x 256 tile adds fine scratches and pitting. The generator
-wraps strokes and height differences at tile edges. A single filtered sample supplies
+wraps strokes and height differences at tile edges. The fine sample supplies
 two slopes and a height for colour and gloss. The tile repeats four times on cargo and
 eight times on the larger wall and floor tiles. Panels and strips that emit light skip
 the effect. The detail map costs about 0.33 MiB on the GPU including mipmaps.
@@ -165,6 +165,12 @@ each mip level) and the arrays' 8x anisotropic filtering is clamped to the devic
 Measured alone, AF on the detail map, 16x AF and a mip bias of −0.25 or −0.5 did not reduce
 shimmer ([ADR-0013](../adr/0013-texture-filtering.md)). Frame time on real GPUs is still to be
 checked.
+
+Since 0.3.17-alpha a second sample of the same tile supplies slopes at 512 texels/m
+on painted panels and cargo, between the 256 texels/m base and 1,024 texels/m grain.
+The deck takes a weaker layer and pipe scores stretch along the axis. This costs one
+texture lookup per fragment and no extra texture storage
+([ADR-0014](../adr/0014-material-detail.md)).
 
 Since 0.3.3-alpha the deck and wall panels are shuffled and mirrored per 1 m panel in the
 shader, with a tone per panel and a broad wave, so the 2 m textures do not visibly repeat
