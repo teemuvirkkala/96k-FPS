@@ -14,6 +14,7 @@
 | [ADR-0010](0010-contact-map.md) | Contact darkening from a baked top-down map | Accepted |
 | [ADR-0011](0011-rust-wasm.md) | Generate content with `no_std` Rust | Proposed |
 | [ADR-0012](0012-bloom.md) | Bloom from a linear scene target | Accepted |
+| [ADR-0013](0013-texture-filtering.md) | Trilinear detail, 8x AF on the arrays, no mip bias | Accepted |
 
 Add a new file `NNNN-short-name.md` for each decision and a row here. Supersede a
 decision with a new one instead of rewriting it.

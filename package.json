@@ -1,6 +1,6 @@
 {
   "name": "96k-fps",
-  "version": "0.3.15-alpha",
+  "version": "0.3.16-alpha",
   "private": true,
   "description": "A procedural first-person game in one web page of at most 96 KiB.",
   "license": "MIT",
@@ -10,7 +10,8 @@
     "test": "node tools/build.mjs && node --test test/*.test.mjs",
     "serve": "node tools/serve.mjs",
     "shot": "node tools/shot.mjs",
-    "diagnostics": "node tools/diagnostics.mjs"
+    "diagnostics": "node tools/diagnostics.mjs",
+    "filtering": "node tools/filtering.mjs"
   },
   "devDependencies": {
     "binaryen": "132.0.0",

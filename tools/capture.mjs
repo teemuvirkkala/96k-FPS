@@ -1,6 +1,13 @@
 // Installed by Playwright in each fresh page. All reads of the drawing
 // buffer happen synchronously in the same task as the draw.
-export function install({mode, side, scale, exportMaps}) {
+// `sampling` overrides the filtering of the two arrays and the detail map:
+// {detail: 'nearest' | 'linear' (texels within each mip level), detailAF,
+// arrayAF, bias}. Unset: as shipped (trilinear detail, 8x AF on the arrays).
+export function install({mode, side, scale, exportMaps, sampling}) {
+  sampling ??= {
+    af16: {detail: 'linear', detailAF: 16, arrayAF: 16},
+    bias: {bias: -.5},
+  }[mode] ?? {};
   const anisotropy = [];
   let changes = 0;
   let pose, maps, lights;
@@ -64,9 +71,10 @@ export function install({mode, side, scale, exportMaps}) {
         if (mode == 'unlit') change('o=vec4(c,1);', 'o=vec4(a.rgb,1);');
         if (mode == 'roughness') change('o=vec4(c,1);', 'o=vec4(vec3(1.-a.a*.92),1);');
         if (mode == 'no-detail') change('if(M==4.||M==7.)micro=vec3(0);', 'micro=vec3(0);');
-        if (mode == 'bias') {
-          for (const t of ['A', 'B']) change('texture(' + t + ',Q)', 'texture(' + t + ',Q,-.5)');
-          change('t1*w,t2*w', 't1*w*exp2(-.5),t2*w*exp2(-.5)');
+        const bias = sampling.bias;
+        if (bias) {
+          for (const t of ['A', 'B']) change('texture(' + t + ',Q)', 'texture(' + t + ',Q,' + bias + ')');
+          change('t1*w,t2*w', 't1*w*exp2(' + bias + '),t2*w*exp2(' + bias + ')');
         }
       }
       if (s.includes('uniform sampler2D T,B')) {
@@ -86,10 +94,11 @@ export function install({mode, side, scale, exportMaps}) {
         gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, filter);
         gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, filter);
         gl.texParameteri(target, gl.TEXTURE_MAX_LEVEL, 0);
-      } else if (mode == 'af16' && detail) {
-        gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      } else if (sampling.detail && detail) {
+        gl.texParameteri(target, gl.TEXTURE_MIN_FILTER,
+            sampling.detail == 'nearest' ? gl.NEAREST_MIPMAP_LINEAR : gl.LINEAR_MIPMAP_LINEAR);
       }
-      const value = levelZero ? 1 : mode == 'af16' ? 16 : detail ? 1 : 8;
+      const value = levelZero ? 1 : detail ? sampling.detailAF ?? 1 : sampling.arrayAF ?? 8;
       gl.texParameterf(target, af.TEXTURE_MAX_ANISOTROPY_EXT, value);
       const actual = gl.getTexParameter(target, af.TEXTURE_MAX_ANISOTROPY_EXT);
       check(actual == value, 'AF mismatch');
@@ -102,8 +111,8 @@ export function install({mode, side, scale, exportMaps}) {
       lights = Array.from(F.slice(20));
     },
     ready(loop, gl, hdr) {
-      const expected = {unlit: 2, roughness: 2, 'no-detail': 1, bias: 3, 'no-bloom': 1};
-      check(changes == (expected[mode] ?? 0), 'Missing shader variant for ' + mode);
+      const expected = {unlit: 2, roughness: 2, 'no-detail': 1, 'no-bloom': 1};
+      check(changes == (expected[mode] ?? 0) + (sampling.bias ? 3 : 0), 'Missing shader variant for ' + mode);
       const info = gl.getExtension('WEBGL_debug_renderer_info');
       const renderer = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
       this.draw = ({view, crop}) => {
@@ -128,6 +137,62 @@ export function install({mode, side, scale, exportMaps}) {
         const error = gl.getError();
         check(!error && !gl.isContextLost(), 'WebGL error ' + error);
         return {images, renderer, anisotropy, hdr: hdr(), lights, resolution: [gl.drawingBufferWidth, gl.drawingBufferHeight]};
+      };
+      // Temporal instability over a slow camera path. Smooth motion changes a
+      // pixel almost linearly from frame to frame, so the second difference of
+      // luma is near zero; shimmer and seam flashes make it large. Returns its
+      // mean, the share of pixels above `flash` and a map of the largest
+      // second difference per pixel (white = 0.25 luma or more).
+      this.motion = ({poses, crop, flash = .1}) => {
+        const [x, y, cw, ch] = crop, full = canvas(1280, 720), n = cw * ch;
+        const frames = [], peak = new Float32Array(n);
+        let sum = 0, flashes = 0, count = 0, first = 0;
+        for (const view of poses) {
+          pose = view;
+          loop(0);
+          full.drawImage(gl.canvas, 0, 0, 1280, 720);
+          const d = full.getImageData(x, y, cw, ch).data, l = new Float32Array(n);
+          for (let i = 0; i < n; i++) l[i] = (.2126 * d[i * 4] + .7152 * d[i * 4 + 1] + .0722 * d[i * 4 + 2]) / 255;
+          frames.push(l);
+          if (frames.length > 3) frames.shift();
+          if (frames.length > 1) {
+            const [a, b] = frames.slice(-2);
+            for (let i = 0; i < n; i++) first += Math.abs(b[i] - a[i]);
+          }
+          if (frames.length < 3) continue;
+          const [a, b, c] = frames;
+          for (let i = 0; i < n; i++) {
+            const s = Math.abs(c[i] - 2 * b[i] + a[i]);
+            sum += s;
+            if (s > flash) flashes++;
+            if (s > peak[i]) peak[i] = s;
+          }
+          count++;
+        }
+        const ctx = canvas(cw, ch), image = ctx.createImageData(cw, ch);
+        for (let i = 0; i < n; i++) {
+          image.data.fill(Math.min(255, peak[i] * 1020), i * 4, i * 4 + 3);
+          image.data[i * 4 + 3] = 255;
+        }
+        ctx.putImageData(image, 0, 0);
+        const error = gl.getError();
+        check(!error && !gl.isContextLost(), 'WebGL error ' + error);
+        return {second: sum / count / n, first: first / (poses.length - 1) / n, flashes: flashes / count / n,
+          peak: png(ctx)};
+      };
+      // Wall-clock time per frame at one pose after warm-up, waiting for the
+      // GPU with a one-pixel read each frame. Only comparable on one machine.
+      this.time = ({view, frames = 20, warm = 5}) => {
+        pose = view;
+        const px = new Uint8Array(4), times = [];
+        for (let i = 0; i < warm + frames; i++) {
+          const t = performance.now();
+          loop(0);
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          if (i >= warm) times.push(performance.now() - t);
+        }
+        times.sort((a, b) => a - b);
+        return {median: times[frames >> 1], min: times[0], max: times.at(-1)};
       };
     },
   };

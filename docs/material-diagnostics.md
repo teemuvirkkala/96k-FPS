@@ -31,16 +31,30 @@ between baseline and unlit to see what the shadows hide.
 
 | Folder | Change from baseline |
 |---|---|
-| baseline, repeat | 512² generator, 8× AF on the two arrays, default detail sampling, RGBA16F and bloom |
+| baseline, repeat | 512² generator, 8× AF on the two arrays, trilinear detail without AF, RGBA16F and bloom |
 | unlit | Sampled albedo with panel tint and detail, gamma encoded for viewing without lighting, haze, bloom, exposure or tone mapping |
 | roughness | Perceptual roughness `1 - 0.92 * gloss` from the sampled gloss and detail, before specular anti-aliasing, shown linearly without lighting or tone mapping |
 | no-detail | Zero micro slopes and height |
 | linear, nearest | Base arrays and detail locked to mip zero, AF off, matching minification and magnification filters |
-| af16 | 16× AF on both arrays and detail, trilinear detail |
+| af16 | 16× AF on both arrays and detail |
 | bias | −0.5 mip bias on both arrays, including seam gradients scaled by 2⁻⁰·⁵ |
 | no-bloom | Zero bloom weight in the HDR composite |
 | 2x | 2560 × 1440 originals retained, Canvas 2D smoothed reduction to 1280 × 720 before cropping |
 | large | Separate 1024² generator build with eleven mip levels and unchanged recipe scale |
+
+## Texture filtering and mip bias
+
+**`npm run filtering`** writes `dist/shots/filtering/`: for each setting in
+`tools/filtering.mjs` (0.3.15 nearest-texel detail as `baseline`, trilinear detail as shipped,
+detail AF 4× and 8×, 16× on all, bias −0.25 and −0.5), the deck view from (0, 10) at pitch
+−0.47 and the wall control at (5.5, 2) facing +X, the share of pixels changed against
+`baseline`, and the temporal instability of a 2 cm-a-frame walk and 0.002 rad-a-frame pans:
+the mean second difference of luma between frames, the share of pixels above 0.1 (flashes) and
+a map of each pixel's largest second difference (`*-peak.png`, white at 0.25). It also times
+the deck view after warm-up, and loads the production page with and without
+`EXT_texture_filter_anisotropic`, failing on page or GL errors. `report.json` holds the
+results, the renderer and the extension limit. Software frame times only compare settings on
+one machine. Results and the decision are in [ADR-0013](adr/0013-texture-filtering.md).
 
 ## Source maps
 
