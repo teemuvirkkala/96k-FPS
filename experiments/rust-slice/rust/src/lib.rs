@@ -2,8 +2,10 @@
 //! material programs and the shared detail tile. It must produce the same bytes
 //! as ../slice.c; see ../README.md.
 //!
-//! All state lives in one static struct. The exports take the one `&mut` to it
-//! in an `unsafe` line; everything below them is safe Rust.
+//! All state lives in one static struct. There are three `unsafe` blocks: `init`
+//! takes the one `&mut` to the state, `ptr` hands raw buffer addresses to
+//! JavaScript, and `wrap` promises the compiler that its divisor is positive.
+//! Everything else is safe Rust.
 
 #![no_std]
 #![allow(non_snake_case)]

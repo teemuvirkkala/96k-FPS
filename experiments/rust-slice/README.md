@@ -65,8 +65,12 @@ The C slice's textures match the full `main.c`. The Rust module imports nothing,
   op's bytes is a constant. The module got bigger (+139 instead of +68) and the stack frame
   stayed.
 
-The Rust code that came out smallest is idiomatic: one `unsafe` line takes the `&mut` to the
-static state and one gives the `wrap` hint. Everything else is safe code.
+The Rust code that came out smallest is idiomatic. All buffers are fields of one `State` struct
+in a single `static mut`, and `run` and `make_detail` take it as `&mut State`. There are three
+`unsafe` blocks: `init` takes the one `&mut` to the state, `ptr` hands raw buffer addresses to
+JavaScript without making a reference, and `wrap` has the `assert_unchecked` hint. Everything
+else is safe code. The `static mut` itself cannot go: a wasm export gets no context argument
+from JavaScript.
 
 ## What it means for the whole module
 
