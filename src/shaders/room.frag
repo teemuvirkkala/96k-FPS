@@ -14,6 +14,7 @@ uniform sampler3D I;       // bounce light: 9 x 6 x 13 probes, red, green and bl
 uniform sampler2D C;       // contact map, top-down over x -6.4..6.4, z -12.8..12.8 (lib.rs)
 uniform vec4 E;            // eye position, time
 uniform vec4 L[8];         // 4 x (light position, radius), 4 x (light colour, live power)
+uniform float X;           // 1: write linear colour for bloom (post.frag)
 out vec4 o;
 
 void main() {
@@ -122,7 +123,11 @@ void main() {
   // Distance haze: a dim, desaturated blue-grey that takes a quarter of the
   // colour at the far end of the 24 m corridor. Linear, before exposure.
   c = mix(c, vec3(.035, .045, .055), 1. - exp(-.012 * length(E.xyz - P)));
-  c *= 1.8;  // exposure
-  c = clamp(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0., 1.);  // ACES fit (Narkowicz)
-  o = vec4(pow(c, vec3(1. / 2.2)), 1);
+  // With bloom (X = 1) post.frag adds the glow and tone maps this linear
+  // colour. Without it (no float targets): exposure, ACES fit (Narkowicz), gamma.
+  if (X < .5) {
+    c *= 1.8;  // exposure
+    c = pow(clamp(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0., 1.), vec3(1. / 2.2));
+  }
+  o = vec4(c, 1);
 }

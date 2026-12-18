@@ -2,6 +2,22 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.11-alpha
+
+Restrained bloom on the light panels, strips and bright highlights
+([ADR-0012](docs/adr/0012-bloom.md)).
+
+- The scene is drawn with 4x multisampling into a linear RGBA16F target. Light above 1.2
+  (before exposure) is extracted at a quarter of the size, pixel by pixel so thin strips
+  keep it, blurred with five taps across and down, and added back at 0.08 before exposure,
+  ACES and gamma, which now run once in the composite. Halos stay within about 8 pixels;
+  dark areas are unchanged.
+- Without float render targets the page falls back to the old direct path, without bloom.
+  `#ldr` in the address forces it.
+- About 52 MB of render targets at 1280 x 720 (the canvas no longer multisamples). In the
+  CPU renderer a frame takes about 17% longer (440 ms against 376 ms).
+- 13,935 bytes of the 98,304-byte budget (+905).
+
 ## 0.3.10-alpha
 
 - Subtle distance haze: `room.frag` blends the lit colour towards a dim blue-grey

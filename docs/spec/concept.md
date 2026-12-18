@@ -125,6 +125,7 @@ Moving objects and detailed models are planned, so lighting is split by how it c
    meet the surface below them ([ADR-0010](../adr/0010-contact-map.md)). Still to do: objects
    inside the corridor neither block the probes nor reflect bounce light.
 4. **Post-processing:** bloom on the panels and box-projected reflections of the room.
+   *Bloom done in 0.3.11-alpha ([ADR-0012](../adr/0012-bloom.md)).* Still to do: reflections.
 
 ### Look
 
@@ -205,8 +206,7 @@ Next, roughly in order of effect:
    distance haze since 0.3.10-alpha (exponential, 0.012 per metre, towards a dim blue-grey
    before exposure). Still to do: lights that use the palette's warm, amber, cyan and red
    entries.
-3. **Bloom** on panels and light strips (Lighting, item 4).
-4. **Sweeps along any axis:** vertical pipes, curved corners, door frames.
+3. **Sweeps along any axis:** vertical pipes, curved corners, door frames.
 
 ## Testing on an Android phone
 

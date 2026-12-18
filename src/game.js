@@ -1,14 +1,15 @@
 // Runs inside the packed page. The loader passes the wasm bytes as `W`;
 // the build replaces VS and FS with the minified shaders.
-/* global W, Z, VS, FS, SV, SF */
+/* global W, Z, VS, FS, SV, SF, PV, PF */
 const c = document.querySelector('canvas');
 const hud = document.getElementById('h');
 // The page's size as fetched, linked to the unchanged file. Saving the page
 // from the browser re-encodes the payload as text, so a saved copy is bigger.
 document.getElementById('d').textContent = Z.toLocaleString('en') + ' bytes \u2193';
 onerror = onunhandledrejection = (ev) => hud.textContent = ev.reason || ev.message || ev;
-// Laptops with two GPUs may otherwise give the page the slower one.
-const gl = c.getContext('webgl2', {powerPreference: 'high-performance'});
+// Laptops with two GPUs may otherwise give the page the slower one. The scene
+// is drawn into its own multisampled target, so the canvas needs neither.
+const gl = c.getContext('webgl2', {powerPreference: 'high-performance', antialias: false, depth: false});
 if (!gl) throw 'WebGL2 is not available';
 
 WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
@@ -33,6 +34,8 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   gl.useProgram(P);
   const u = (s) => gl.getUniformLocation(P, s);
   const uV = u('V'), uE = u('E'), uL = u('L');
+  const O = program(PV, PF), uT = gl.getUniformLocation(O, 'T'), uB = gl.getUniformLocation(O, 'B'),
+      uK = gl.getUniformLocation(O, 'K');
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(M, e.ptr(2), n * 9), gl.STATIC_DRAW);
@@ -96,6 +99,54 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   let shadows = 1;
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
+
+  // Bloom (ADR-0012). The scene is drawn with 4x multisampling into a linear
+  // RGBA16F target, resolved into a texture (unit 6), reduced to a quarter
+  // of the size keeping only bright light (unit 7), blurred across (unit 8)
+  // and down (unit 7), and added back before tone mapping. Without float
+  // targets (or with #ldr in the address) room.frag tone maps into RGBA8 and
+  // the resolve goes straight to the canvas.
+  const RB = gl.RENDERBUFFER, sceneBuffer = gl.createFramebuffer(), colour = gl.createRenderbuffer(),
+      depth = gl.createRenderbuffer();
+  let hdr = location.hash != '#ldr' &&
+      (gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  const targets = [6, 7, 8].map((unit) => {
+    const f = gl.createFramebuffer(), t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(D, t);
+    gl.texParameteri(D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(FB, f);
+    gl.framebufferTexture2D(FB, gl.COLOR_ATTACHMENT0, D, t, 0);
+    return f;
+  });
+  let size = '';
+  const resize = (w, h) => {
+    const f = hdr ? gl.RGBA16F : gl.RGBA8, samples = Math.min(4, gl.getInternalformatParameter(RB, f, gl.SAMPLES)[0] | 0);
+    gl.bindFramebuffer(FB, sceneBuffer);
+    [[colour, f, gl.COLOR_ATTACHMENT0], [depth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]].forEach(([r, f, a]) => {
+      gl.bindRenderbuffer(RB, r);
+      gl.renderbufferStorageMultisample(RB, samples, f, w, h);
+      gl.framebufferRenderbuffer(FB, a, RB, r);
+    });
+    for (let i = 0; hdr && i < 3; i++) {
+      gl.activeTexture(gl.TEXTURE6 + i);
+      gl.texImage2D(D, 0, gl.RGBA16F, i ? w + 3 >> 2 : w, i ? h + 3 >> 2 : h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    }
+    const complete = (f) => gl.bindFramebuffer(FB, f) || gl.checkFramebufferStatus(FB) == gl.FRAMEBUFFER_COMPLETE;
+    if (hdr && !(complete(sceneBuffer) && complete(targets[0]) && complete(targets[1]))) return hdr = 0, resize(w, h);
+    gl.uniform1f(u('X'), hdr ? 1 : 0);
+  };
+  // A post pass into target f (null: the canvas), reading units t and b.
+  const pass = (f, w, h, t, b, x, y, mode) => {
+    gl.bindFramebuffer(FB, f);
+    gl.viewport(0, 0, w, h);
+    gl.uniform1i(uT, t);
+    gl.uniform1i(uB, b);
+    gl.uniform3f(uK, x, y, mode);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
 
   // Input. Keyboard and mouse (pointer lock) on desktop. On touch screens the
   // left half of the screen is a movement stick, the right half turns the view.
@@ -173,15 +224,26 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
         gl.uniform3fv(uQ, F, 20 + i * 4, 3);
         gl.drawArrays(gl.TRIANGLES, 0, n);
       }
-      gl.bindFramebuffer(FB, null);
-      gl.useProgram(P);
     }
+    gl.useProgram(P);
+    if (size != w + 'x' + h) size = w + 'x' + h, resize(w, h);
+    gl.bindFramebuffer(FB, sceneBuffer);
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(uV, false, F, 0, 16);
     gl.uniform4fv(uE, F, 16, 4);
     gl.uniform4fv(uL, F, 20, 32);
     gl.drawArrays(gl.TRIANGLES, 0, n);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, hdr ? targets[0] : null);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    if (hdr) {
+      const qw = w + 3 >> 2, qh = h + 3 >> 2;
+      gl.useProgram(O);
+      pass(targets[1], qw, qh, 6, 6, 0, 0, 0);
+      pass(targets[2], qw, qh, 7, 7, 1, 0, 1);
+      pass(targets[1], qw, qh, 8, 8, 0, 1, 1);
+      pass(null, w, h, 6, 7, 0, 0, 2);
+    }
     if (tq) gl.endQuery(tq.TIME_ELAPSED_EXT);
   };
   requestAnimationFrame(loop);
