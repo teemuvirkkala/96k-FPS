@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.8-alpha
+
+- Port the WebAssembly generator from C to `no_std` Rust. Generated content and the
+  JavaScript interface stay byte-compatible. Building now requires rustup.
+
 ## 0.3.7-alpha
 
 Light colours come from a shared palette.

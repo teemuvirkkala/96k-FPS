@@ -1,6 +1,6 @@
 // Builds dist/index.html: one self-contained page of at most 96 KiB.
 //
-//   src/main.c  --clang-->  wasm  --wasm-opt -Oz-->  wasm
+//   src/lib.rs  --cargo-->  wasm  --wasm-opt -Oz-->  wasm
 //   src/game.js + shaders  --esbuild--> minified JS
 //   [3-byte JS length][JS][wasm]  --deflate-raw-->  payload
 //   dist/index.html = small HTML + boot script + <plaintext> + payload
@@ -22,19 +22,13 @@ const debug = process.argv.includes('--debug');
 const {version} = JSON.parse(readFileSync(at('package.json'), 'utf8'));
 mkdirSync(at('dist'), {recursive: true});
 
-// 1. C to wasm. CLANG can point to a clang that has the wasm32 target.
-// clang runs wasm-opt by itself when it finds one on PATH, so put ours first:
-// the output is then the same however the build is started.
-const env = {...process.env, PATH: at('node_modules/.bin') + ':' + process.env.PATH};
-execFileSync(process.env.CLANG || 'clang', [
-  '--target=wasm32', '-Oz', '-flto', '-nostdlib', '-mbulk-memory',
-  '-Wall', '-Wextra', '-Wno-unused-parameter', '-Werror',
-  '-Wl,--no-entry', '-Wl,--gc-sections', '-Wl,-z,stack-size=65536',
-  '-o', at('dist/game.wasm'), at('src/main.c'),
-], {stdio: 'inherit', env});
+// 1. Compile the pinned no_std crate with the wasm target and stack in .cargo/config.toml.
+execFileSync('cargo', ['build', '--release', '--locked', '--target-dir', at('target')], {
+  cwd: root, stdio: 'inherit',
+});
 execFileSync(at('node_modules/.bin/wasm-opt'), [
   '-Oz', '--strip-debug', '--strip-producers', '--strip-target-features',
-  at('dist/game.wasm'), '-o', at('dist/game.wasm'),
+  at('target/wasm32-unknown-unknown/release/game.wasm'), '-o', at('dist/game.wasm'),
 ], {stdio: 'inherit'});
 const wasm = readFileSync(at('dist/game.wasm'));
 

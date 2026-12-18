@@ -18,7 +18,7 @@ at load, lighting moving objects too.
   corridor. Each probe stores, per colour channel, linear spherical harmonics: a constant and
   a gradient, so the cosine-weighted light from direction n is a + b·n. It is uploaded as an
   RGBA16F 3D texture, red, green and blue side by side along x.
-- **Baked in wasm at load** (`gather()` in `src/main.c`), deterministic like the rest of the
+- **Baked in wasm at load** (`gather()` in `src/lib.rs`), deterministic like the rest of the
   generation ([ADR-0004](0004-deterministic-generation.md)). Each probe casts 128 rays
   (a Fibonacci sphere). The corridor's cross-section is convex, so a ray's hit is the nearest
   of its planes: no triangles, no acceleration structure. A wall sends back its material's

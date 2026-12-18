@@ -11,7 +11,7 @@ uniform sampler2DArray A;  // albedo (sRGB) + gloss
 uniform sampler2DArray B;  // tangent-space normal x, y + metalness + emission
 uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
 uniform sampler3D I;       // bounce light: 9 x 6 x 13 probes, red, green and blue side by side along x
-uniform sampler2D C;       // contact map, top-down over x -6.4..6.4, z -12.8..12.8 (main.c)
+uniform sampler2D C;       // contact map, top-down over x -6.4..6.4, z -12.8..12.8 (lib.rs)
 uniform vec4 E;            // eye position, time
 uniform vec4 L[8];         // 4 x (light position, radius), 4 x light colour times pi (w unused)
 out vec4 o;
@@ -61,7 +61,7 @@ void main() {
   n = normalize(mat3(t * k, s * k, n) * vec3(h + micro.xy * .45, sqrt(max(1. - dot(h, h), 0.))));
 
   // Metallic-roughness PBR. Gloss 0..1 maps to perceptual roughness 1..0.08
-  // (main.c's G() is the inverse), before specular anti-aliasing.
+  // (lib.rs's G() is the inverse), before specular anti-aliasing.
   // Light colours include the factor pi, so diffuse is just the albedo.
   vec3 v = normalize(E.xyz - P), dn = fwidth(n);
   vec3 cd = a.rgb * (1. - b.z), f0 = mix(vec3(.04), a.rgb, b.z);
@@ -74,7 +74,7 @@ void main() {
   vec4 e = r * vec4(-1, -.0275, -.572, .022) + vec4(1, .0425, 1.04, -.04);
   vec2 g = vec2(-1.04, 1.04) * (min(e.x * e.x, exp2(-9.28 * nv)) * e.x + e.y) + e.zw;
   // The light arriving from direction n is a + b.n per channel: probes baked
-  // in main.c, blended by the hardware between the eight around P.
+  // in lib.rs, blended by the hardware between the eight around P.
   vec3 pg = clamp((P - vec3(-6, .3, -12)) / vec3(1.5, 1.18, 2), vec3(0), vec3(8, 5, 12)) + .5;
   mat3x4 sh;
   for (int i = 0; i < 3; i++) sh[i] = texture(I, (pg + vec3(i * 9, 0, 0)) / vec3(27, 6, 13));
@@ -90,7 +90,7 @@ void main() {
   for (int i = 0; i < 4; i++) {
     vec3 l = L[i].xyz - P;
     float d = length(l), z = l.y;
-    // A panel is within 0.8 m of its light. Its colour is main.c's LI times
+    // A panel is within 0.8 m of its light. Its colour is lib.rs's LI times
     // the fixture's colour times its brightness: divide out LI only.
     if (d < 1.) em = L[i + 4].rgb / 12.;
     l /= d;

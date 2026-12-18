@@ -1,11 +1,11 @@
 # 96k-fps
 
 A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the spirit of
-.kkrieger. Textures, geometry and lighting are generated when the page loads, by C code
+.kkrieger. Textures, geometry and lighting are generated when the page loads, by `no_std` Rust code
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.3.7-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
+**Version 0.3.8-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
 floor costs before any content is planned.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
@@ -19,9 +19,9 @@ floor costs before any content is planned.
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
 | JS + shaders | 7,812 | 3,827 |
-| wasm | 13,777 | 7,054 |
-| Payload (JS + wasm together) | 21,592 | 11,557 |
-| **dist/index.html** | | **12,320 (12.5% of the budget)** |
+| wasm | 14,256 | 7,644 |
+| Payload (JS + wasm together) | 22,071 | 12,163 |
+| **dist/index.html** | | **12,926 (13.1% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -55,9 +55,8 @@ change anything. The version is in `package.json`, shown in the page title, and 
 
 ## Build
 
-Needs Node.js 22 or newer and clang with the `wasm32` target plus `wasm-ld` (on Debian and
-Ubuntu: `apt install clang lld`; on macOS: `brew install llvm lld`, then set
-`CLANG=$(brew --prefix llvm)/bin/clang`).
+Needs Node.js 22 or newer and [rustup](https://rustup.rs/). The first build installs
+the Rust version and `wasm32-unknown-unknown` target pinned in `rust-toolchain.toml`.
 
 ```sh
 npm install
@@ -100,7 +99,7 @@ so it must be served over HTTP, not opened as a file.
 ## Layout
 
 ```
-src/main.c          generators (textures, geometry), player movement, camera, lights
+src/lib.rs          generators (textures, geometry), player movement, camera, lights
 src/game.js         WebGL2 set-up, input, frame loop
 src/shaders/        vertex and fragment shaders
 tools/build.mjs     compile, minify, compress, pack into dist/index.html
