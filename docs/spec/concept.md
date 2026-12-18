@@ -176,12 +176,23 @@ top-down map of 5 cm texels, baked from their footprints, holds the signed dista
 nearest foot on the floor and on a box, and the height of the surface. `room.frag` reads it
 once per pixel and scales the bounce light from 0.3 at the contact to 1 at 20 cm.
 
+Since 0.3.7-alpha light colours come from a small palette in `src/main.c` (`lrgb`, linear
+RGB) that the lights, the bounce bake and the panel glow share through one lookup. All four
+fixtures are cool white (#D6E8FF). The palette also holds warm service white (#FFD6A3),
+warning amber (#FF8A24), machinery cyan (#42DAD2) and emergency red (#FF3020) for later
+lights; changing a fixture's entry in `tint` recolours its pool, highlights, bounce light and
+glow together. The palette aims at about 70% neutral materials, 20% tint from the environment
+and 10% saturated accents by visible area. The glow is tinted by the colour squared so tone
+mapping keeps saturated colours such as amber from washing out to pale yellow. The panel
+diffuser texture is neutral white.
+
 Next, roughly in order of effect:
 
 1. **Grime by position:** dirt that gathers in corners and under pipes, from world position
    in the shader, and ambient occlusion for objects. *Contact darkening at the feet of boxes
    and walls done in 0.3.6-alpha.*
-2. **Haze and coloured accent lights.**
+2. **Haze and coloured accent lights:** the palette is in place since 0.3.7-alpha; still to
+   do are haze and lights that use its warm, amber, cyan and red entries.
 3. **Bloom** on panels and light strips (Lighting, item 4).
 4. **Sweeps along any axis:** vertical pipes, curved corners, door frames.
 
