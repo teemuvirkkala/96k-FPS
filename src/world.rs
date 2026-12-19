@@ -25,6 +25,9 @@ pub(super) const DESTROY: [u32; 7] = [
     0b11, 1 << 1, 1 << 2, 1 << 3, (1 << 4) | (1 << 5), 1 << 5, 1 << 6,
 ];
 
+// Maximum with all cargo intact, excluding the prefab batch. Checked in recipe tests.
+pub(super) const OTHER_VERTICES: usize = 10944;
+
 impl State {
     // Draw objects first so depth testing skips hidden shell fragments.
     pub(super) fn rebuild(&mut self) {
@@ -74,6 +77,12 @@ impl State {
         self.crate_box(0, -3.3, 0., -20., -2., 1.3, -18.7, cargo);
         self.crate_box(1, -3.2, 1.3, -19.9, -2.1, 2.4, -18.8, FIT | BV);
         self.crate_box(2, 1.6, 0., -17., 3., 1.4, -15.6, cargo);
+    }
+
+    pub(super) fn wall_prefabs(&mut self) {
+        // Above the strip and outside the walkable deck. No floor contacts.
+        use recipe::panel;
+        recipe::place!(self, panel(1, 4, 5), panel(-1, -4, 3));
     }
 
     fn build(&mut self) {
@@ -213,9 +222,7 @@ impl State {
                 }
             }
         }
-        // Above the strip and outside the walkable deck. No floor contacts.
-        self.service_panel(1., 4., 5);
-        self.service_panel(-1., -4., 3);
+        self.wall_prefabs();
         let pipes = [
             [5.62, 2.95, 0.2],
             [5.66, 2.45, 0.12],

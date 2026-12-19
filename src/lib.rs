@@ -47,8 +47,10 @@ struct Door {
     destroyed: u32,
 }
 
+const MAX_VERTICES: usize = 32768;
+
 struct Mesh {
-    verts: [[f32; VERTEX_STRIDE]; 32768], // position, normal, UV, material layer
+    verts: [[f32; VERTEX_STRIDE]; MAX_VERTICES], // position, normal, UV, material layer
     cargo: [(usize, usize); 7],           // triangle vertex ranges by crate
     nv: usize,
     pr: [Pt; 64],
@@ -109,7 +111,7 @@ static mut STATE: State = State {
         destroyed: 0,
     },
     mesh: Mesh {
-        verts: [[0.; VERTEX_STRIDE]; 32768],
+        verts: [[0.; VERTEX_STRIDE]; MAX_VERTICES],
         cargo: [(0, 0); 7],
         nv: 0,
         pr: [Pt {
