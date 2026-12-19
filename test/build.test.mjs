@@ -449,3 +449,27 @@ test('the muzzle ray hits near cover outside the crosshair and converges on the 
   assert.equal(e.advance(0,.019,.021),0);
   target.forEach((v,j) => assert.ok(Math.abs(frame[62+j]-v) < .00001));
 });
+
+test('both service frames have outward normals and matching triangle winding', () => {
+  const e = load(), count = e.init();
+  const v = new Float32Array(e.memory.buffer, e.ptr(2), count * 9);
+  for (const wall of [-1, 1]) {
+    // Identify the five dark-metal boxes by their wall-local bounds.
+    let triangles = 0;
+    for (let i = 0; i < v.length; i += 27) {
+      if (v[i+8] !== 2 || Math.abs(v[i] - wall * 6) > .19 ||
+          Math.abs(v[i+1] - 1.66) > .35 || Math.abs(v[i+2] - wall * 4) > .49) continue;
+      const axis = Math.floor(triangles % 12 / 4);
+      const sign = triangles % 4 < 2 ? -1 : 1;
+      const a = (axis + 1) % 3, b = (axis + 2) % 3;
+      const edge = (j, k) => v[i + j * 9 + k] - v[i + k];
+      assert.ok(sign * (edge(1, a) * edge(2, b) - edge(1, b) * edge(2, a)) > 0);
+      for (let j = 0; j < 3; j++) {
+        for (let k = 0; k < 3; k++)
+          assert.equal(v[i + j * 9 + 3 + k], k === axis ? sign : 0);
+      }
+      triangles++;
+    }
+    assert.equal(triangles, 5 * 12);
+  }
+});
