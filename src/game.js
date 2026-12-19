@@ -23,7 +23,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const P = compileProgram(gl, VS, FS);
   gl.useProgram(P);
   const u = (s) => gl.getUniformLocation(P, s);
-  const impact = u('J'), uV = u('V'), uE = u('E'), uL = u('L'), uH = u('H'), qH = gl.getUniformLocation(Q, 'H');
+  const damage = u('W'), origins = u('T'), impact = u('J'), uV = u('V'), uE = u('E'), uL = u('L'), uH = u('H'), qH = gl.getUniformLocation(Q, 'H');
   const O = compileProgram(gl, PV, PF), uT = gl.getUniformLocation(O, 'T'), uB = gl.getUniformLocation(O, 'B'),
       uK = gl.getUniformLocation(O, 'K');
 
@@ -286,11 +286,13 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     gl.uniform4f(impact, F[HIT_X], F[HIT_Y], F[HIT_Z], Math.max(0, (hitUntil - now) / 150) * (1 + hitPower * 5));
     const on = input.light && !input.inspect;
     gl.uniform3f(lamp, on ? F[3] : 0, on ? F[7] : 0, on ? F[11] : 0);
+    gl.uniform4fv(origins, F, DOOR_ORIGINS, 4);
+    gl.uniform2f(damage, F[DOOR_DAMAGE], F[DOOR_DAMAGE + 1]);
     gl.uniform1f(uH, F[DOOR_HEIGHT]);
     gl.drawArrays(gl.TRIANGLES, 0, n);
-    // Only the colour pass sees the old cargo at the end of the buffer.
+    // Only the colour pass sees the removed objects at the end of the buffer.
     if (age < .65) {
-      gl.uniform4f(vapor, x, y, z, .01 + age * 5);
+      gl.uniform4f(vapor, x, y, z, .01 + age * 8);
       gl.drawArrays(gl.TRIANGLES, n, removed);
       gl.uniform4f(vapor, 0, 0, 0, 0);
     }

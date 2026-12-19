@@ -44,12 +44,11 @@ struct Player {
 struct Door {
     lift: f32,
     opening: bool,
-    destroyed: u32,
 }
 
 struct Mesh {
     verts: [[f32; VERTEX_STRIDE]; 32768], // position, normal, UV, material layer
-    cargo: [(usize, usize); 7],           // triangle vertex ranges by crate
+    targets: [(usize, usize); TARGETS], // triangle ranges for destructible objects
     nv: usize,
     pr: [Pt; 64],
     np: usize,
@@ -90,6 +89,8 @@ struct FrameOutput {
 struct State {
     player: Player,
     door: Door,
+    destroyed: u32, // one bit per mesh target
+    broken: u32, // one bit per light, including vaporized fixtures
     mesh: Mesh,
     collision: Collision,
     lighting: Lighting,
@@ -106,11 +107,12 @@ static mut STATE: State = State {
     door: Door {
         lift: 0.,
         opening: false,
-        destroyed: 0,
     },
+    destroyed: 0,
+    broken: 0,
     mesh: Mesh {
         verts: [[0.; VERTEX_STRIDE]; 32768],
-        cargo: [(0, 0); 7],
+        targets: [(0, 0); TARGETS],
         nv: 0,
         pr: [Pt {
             x: 0.,
@@ -188,7 +190,9 @@ pub extern "C" fn init() -> i32 {
     s.frame.time = 0.;
     s.door.lift = 0.;
     s.door.opening = false;
-    s.door.destroyed = 0;
+    s.destroyed = 0;
+    s.broken = 0;
+    s.frame.values.fill(0.);
     s.rebuild();
     for b in 0..3 {
         let (prev, probe) = (&mut s.lighting.prev, &s.lighting.probe);
@@ -292,19 +296,40 @@ fn trace(f: &[f32], power: f32, start: f32, end: f32) -> i32 {
         s.frame.values[HIT_X + j] = f[FRAME_EYE_START + j]
             + nearest * f[FRAME_VIEW_START + FRAME_ROW_STRIDE * j + 3];
     }
-    if power < 1. {
-        return 0;
-    }
-    for (id, &(start, end)) in s.mesh.cargo.iter().enumerate() {
+    for (id, &(start, end)) in s.mesh.targets.iter().enumerate() {
         if start <= hit && hit < end {
-            // Preserve the removed triangles just beyond the rebuilt mesh for
-            // the dissolve pass. Each stack is emitted together, bottom first.
-            let mask = DESTROY[id];
+            if (LIGHT..LIFT).contains(&id) {
+                let i = id - LIGHT;
+                s.broken |= 1 << i;
+                s.frame.values[FRAME_LIGHTS_START + FRAME_LIGHTS_LEN / 2 + i * FRAME_ROW_STRIDE + 3] = 0.;
+            }
+            if power < 1. {
+                return 0;
+            }
+            if id >= LIFT {
+                let door = id - LIFT;
+                let frame = &mut s.frame.values;
+                if frame[DOOR_DAMAGE + door] == 0. {
+                    let origin = DOOR_ORIGINS + 2 * door;
+                    frame[origin] = frame[HIT_X];
+                    frame[origin + 1] = frame[HIT_Y] - if id == LIFT { frame[DOOR_HEIGHT] } else { 0. };
+                }
+                frame[DOOR_DAMAGE + door] += 1.;
+                if frame[DOOR_DAMAGE + door] < 3. {
+                    return 0;
+                }
+                if id == LIFT {
+                    s.frame.values[DOOR_ACTION] = 0.;
+                }
+            }
+            // Keep the removed triangles after the rebuilt mesh for the dissolve.
+            // Stacked crates are emitted together, bottom first.
+            let mask = if id < LIGHT { DESTROY[id] } else { 1 << id };
             let last = (mask.ilog2()) as usize;
-            let stop = s.mesh.cargo[last].1;
+            let stop = s.mesh.targets[last].1;
             let tail = s.mesh.nv - (stop - start);
             s.mesh.verts.copy_within(start..stop, tail);
-            s.door.destroy_cargo(mask);
+            s.destroyed |= mask;
             s.rebuild();
             s.frame.values[WORLD_CHANGES] =
                 (s.frame.values[WORLD_CHANGES] as u32 | WORLD_REBUILT as u32) as f32;
@@ -318,7 +343,9 @@ fn trace(f: &[f32], power: f32, start: f32, end: f32) -> i32 {
 pub extern "C" fn interact() {
     // SAFETY: single-threaded, non-reentrant wasm instance.
     let s = unsafe { &mut *(&raw mut STATE) };
-    s.door.interact(&s.player);
+    if s.destroyed & (1 << LIFT) == 0 {
+        s.door.interact(&s.player);
+    }
 }
 
 // View-projection, eye and time, five lights, door height and action.
@@ -360,7 +387,10 @@ pub extern "C" fn frame(
         let l = strafe * strafe + fwd * fwd;
         let k = 4.5 * dt / if l > 1. { sqr(l) } else { 1. };
         // Reverse if someone enters the closing door's travel.
-        s.door.advance(&s.player, dt);
+        let lift_present = s.destroyed & (1 << LIFT) == 0;
+        if lift_present {
+            s.door.advance(&s.player, dt);
+        }
         s.player.move_axis(
             &s.collision.solid[..s.collision.nsolid],
             0,
@@ -368,7 +398,7 @@ pub extern "C" fn frame(
             -FW,
             FW,
         );
-        let (low, high) = if s.door.lift < 0.55 {
+        let (low, high) = if lift_present && s.door.lift < 0.55 {
             if s.player.pos[1] > -12.2 {
                 (DOOR_FRONT, RZ - 0.25)
             } else {
@@ -415,7 +445,7 @@ pub extern "C" fn frame(
     if old_lift != s.frame.values[DOOR_HEIGHT] {
         s.frame.values[WORLD_CHANGES] = LIFT_MOVED as f32;
     }
-    s.frame.values[DOOR_ACTION] = if !s.player.in_reach() {
+    s.frame.values[DOOR_ACTION] = if s.destroyed & (1 << LIFT) != 0 || !s.player.in_reach() {
         0.
     } else if s.door.opening {
         -1.
@@ -435,7 +465,7 @@ pub extern "C" fn frame(
         let p = lpos(i);
         fr[pos + 3] = RADIUS;
         // A failing tube goes dark in bursts, panel and light together.
-        let b = if i == 3 && rnd((t * 1.5) as i32, 1, 5) > 0.6 && rnd((t * 15.) as i32, 0, 5) > 0.5
+        let b = if s.broken & (1 << i) != 0 || i == 3 && rnd((t * 1.5) as i32, 1, 5) > 0.6 && rnd((t * 15.) as i32, 0, 5) > 0.5
         {
             0.
         } else {

@@ -28,3 +28,13 @@ without refilling the rifle.
 Keep the removed triangles after the rebuilt mesh in the same vertex buffer.
 Draw that range separately for the dissolve so collision, contacts and shadows
 still clear on impact. Reuse the depth-tested bolt sprites for rising steam.
+
+## Fixtures and doors in 0.8.0-alpha
+
+Track the mesh ranges of the five ceiling fixtures and both slabs alongside
+the crates. Use live light power for the diffuser and direct illumination so a
+broken tube stays dark through flicker cycles. The indirect probes keep their
+startup bake. Send damage counters and first impact positions to the room
+shader and draw fractures
+in slab coordinates so they move with the lift. Only vaporization rebuilds
+the mesh and clears the target from subsequent bolt traces.
