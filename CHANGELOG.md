@@ -2,6 +2,15 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.22-alpha
+
+- Add three short clamp collars to selected positive-X pipe supports and paired bolt heads
+  on their mounting faces. The collars use the pipe's ten-segment profile and existing steel
+  material; the player collision bounds are unchanged.
+- 11,382 vertices (+756 from 10,626; +7,152 from the 4,230-vertex 0.3.13 baseline), leaving
+  21,386 slots in the 32,768-vertex buffer. The page is 16,252 bytes (+318) of the 98,304-byte
+  budget; its packed JS and wasm payload is 15,488 bytes.
+
 ## 0.3.21-alpha
 
 - Repaint the cargo crates in a weathered, muted orange (#764A2E to #92603E, was #A04616 to
