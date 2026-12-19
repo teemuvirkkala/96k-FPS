@@ -29,7 +29,8 @@ without SIMD, in Node) and the module grew by 1.2 KB. The wasm's work per frame 
 ## Decision
 
 - **Shadow maps are drawn on the first frame and then only when asked:** `game.js` sets
-  `shadows` to draw them again. Moving objects will set it.
+  `shadows` to draw them again. Since 0.4.0-alpha the lift door sets it whenever its height changes.
+  Both vertex shaders apply the same offset to the door vertices.
 - **`#shadows` at the end of the address redraws them every frame**, to measure that cost on
   real devices.
 - **`room.frag` skips a light where no light arrives** (`continue` when the falloff times

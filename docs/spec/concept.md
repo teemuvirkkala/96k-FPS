@@ -148,6 +148,12 @@ materials that show wear, and from light that bounces. Done in 0.3.0-alpha:
   `STRIPE` (parallel lines) and `DOTS` (a regular grid).
 - **Bounce light** (Lighting, item 3).
 
+In 0.4.0-alpha the corridor connects to an 8 m wide service bay. The lift door
+responds to E or a contextual touch button within 2.5 m of the doorway on either
+side. The button leaves both drag controls available. The door reverses if the
+player enters while it closes. The bay has a fifth, warm light and uses constant
+ambient light outside the corridor's baked probe grid.
+
 Use the [fixed-camera diagnostics](../material-diagnostics.md) to compare generated maps,
 sampling and lighting on the same pixels.
 

@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.4.0-alpha
+
+- Add a warm-lit service bay with cargo behind the door facing the player at spawn.
+- Press E or tap the nearby Open or Close button to operate the lift door from either side.
+  The door stays open while the player stands underneath.
+
 ## 0.3.22-alpha
 
 - Add three short clamp collars to selected positive-X pipe supports and paired bolt heads
