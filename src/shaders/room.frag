@@ -18,6 +18,7 @@ uniform vec4 J;            // impact position and intensity
 uniform vec4 E;            // eye position, time
 uniform vec4 L[10];         // 5 x (light position, radius), 5 x (light colour, live power)
 uniform float H;
+uniform int brokenMask; // permanently broken fixtures
 uniform vec4 T; // first impacts in slab coordinates
 uniform vec2 W; // lift and sealed door damage
 uniform float X;           // 1: write linear colour for bloom (post.frag)
@@ -152,6 +153,7 @@ void main() {
   }
   if (y >= 0.) c *= mix(.3, 1., smoothstep(0., .2, y));
 
+  vec2 fracture = vec2(0);
   vec3 em = vec3(1);  // colour and brightness of the panel this pixel belongs to
   for (int i = 0; i < 5; i++) {
     vec3 l = L[i].xyz - P;
@@ -160,6 +162,7 @@ void main() {
     // Square only the tint to preserve colour through ACES. Scale the
     // diffuser linearly with live power relative to LI in lib.rs.
     if (d < 1.) em = light.rgb * light.rgb * (light.w / 12.);
+    if (M == 4. && d < 1. && (brokenMask & (1 << i)) != 0) fracture = -l.xz;
     l /= d;
     float nl = max(dot(n, l), 0.);
     // Smooth cut-off at the light's radius. The panels face down and emit
@@ -192,7 +195,7 @@ void main() {
   }
   float damage = M == 6. || M == 9. ? W.x : W.y;
   if (M >= 9.) {
-    if (M == 9. && H > 0.) em = vec3(.01, 1., .03);
+    if (M == 9. && H > 0. && damage == 0.) em = vec3(.01, 1., .03);
     else if (damage > 0.) em = vec3(5., .003, .001);
   }
   c += a.rgb * b.a * 4. * em;
@@ -210,6 +213,17 @@ void main() {
   }
   vec3 delta = P - E.xyz;
   c += cd * max(dot(n,v),0.) * smoothstep(.945,.989,dot(-v,Y)) * 14. / (1. + .11 * dot(delta,delta));
+  if (any(notEqual(fracture, vec2(0)))) {
+    vec2 p = fracture + vec2(.08,-.03);
+    float a = atan(p.y,p.x), r = length(p);
+    float edge = r - .19 - .06 * sin(7.*a) - .035 * cos(17.*a);
+    float crack = abs(sin(5.*a + .4*sin(32.*r) + sin(9.*a))) * r;
+    c = edge < 0. ? vec3(.002) : c * .35 + vec3(.18,.28,.32) *
+        (1. - smoothstep(.002,.012,min(edge,crack)));
+  }
+  // Shade the inside of the lift pocket, including the retracted slab.
+  if (P.y > 3.701 && abs(P.z + 12.2) < .161 && abs(P.x) < 1.501)
+    c *= .08;
   if (Z.w > 0.) {
     vec3 cell = floor(P * 36.);
     float grain = fract(sin(dot(cell, vec3(13., 71., 29.))) * 43758.);

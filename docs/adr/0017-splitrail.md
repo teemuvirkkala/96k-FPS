@@ -38,3 +38,11 @@ startup bake. Send damage counters and first impact positions to the room
 shader and draw fractures
 in slab coordinates so they move with the lift. Only vaporization rebuilds
 the mesh and clears the target from subsequent bolt traces.
+
+## Glass and lift movement in 0.9.0-alpha
+
+Use the permanent break mask to distinguish damage from flicker. Each newly
+set bit starts one batch of glass triangles in the bolt pass. Compute their
+flight from elapsed game time and settle them on the floor before fading.
+Split the lintel around the slab and stop lift motion and interaction on the
+first damage stage. Collision continues to use the stopped lift height.

@@ -26,7 +26,7 @@ pub(super) const DESTROY: [u32; 7] = [
 ];
 
 // Maximum with all targets intact, excluding the prefab batch. Checked in recipe tests.
-pub(super) const OTHER_VERTICES: usize = 10824;
+pub(super) const OTHER_VERTICES: usize = 10860;
 
 pub(super) const LIGHT: usize = DESTROY.len();
 pub(super) const LIFT: usize = LIGHT + 5;
@@ -69,8 +69,11 @@ impl State {
                 self.cuboid(x, 0., z, X, 4.6, z + 0.35, 2, -1, -1, SOLID);
             }
         }
-        self.cuboid(-1.9, 4.1, -12.4, 1.9, 6.3, -RZ, 1, -1, -1, 0);
-        self.cuboid(-1.9, 3.7, -12.55, 1.9, 4.1, -11.85, 2, 2, -1, 0);
+        self.cuboid(-1.9, 4.1, -12.4, 1.9, 6.3, -RZ, 1, 2, -1, 0);
+        // Leave clearance on both sides of the slab inside the lintel.
+        for (z, Z) in [(-12.55, DOOR_BACK - 0.06), (DOOR_FRONT + 0.06, -11.85)] {
+            self.cuboid(-1.5, 3.7, z, 1.5, 4.1, Z, 2, 2, -1, 0);
+        }
         // Layer 6 tags the moving slab for both vertex shaders.
         self.target(LIFT, 6, 6, -1.5, 0., DOOR_BACK, 1.5, 3.7, DOOR_FRONT, FIT);
         self.cuboid(-4., -0.1, -21., 4., 0., -RZ, -1, -1, 0, 0);
