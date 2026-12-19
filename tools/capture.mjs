@@ -115,7 +115,7 @@ export function install({mode, side, scale, exportMaps, sampling, layout}) {
       anisotropy.push(actual);
     },
     camera(e, F, aspect) {
-      e.frame(0, ...pose, aspect);
+      e.frame(0, 0, ...pose, aspect);
       check(F[FRAME_EYE_START] == Math.fround(pose[0]) && F[FRAME_EYE_START + 1] == Math.fround(1.65) &&
           F[FRAME_EYE_START + 2] == Math.fround(pose[1]) && F[FRAME_EYE_START + 3] == 0, 'Camera mismatch');
       lights = Array.from(F.slice(FRAME_LIGHTS_START, FRAME_LIGHTS_START + FRAME_LIGHTS_LEN));

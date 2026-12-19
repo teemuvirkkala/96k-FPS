@@ -151,7 +151,6 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'), queries = [], spare = [];
   let last = 0, frames = 0, second = 0, worst = 0, gpu = 0, gpuFrames = 0;
   const MESH = 1, CONTACT = 2, SHADOW = 4;
-  const k = (a, b) => input.keys[a] || input.keys[b] ? 1 : 0;
   const loop = (now) => {
     if (!DIAGNOSTICS) requestAnimationFrame(loop);
     if (input.paused) return;
@@ -169,8 +168,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       frames = worst = gpu = gpuFrames = 0;
       second = now;
     }
-    let sx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft');
-    let sz = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown');
+    let sx = 0, sz = 0;
     for (const id in input.touches) {
       const t = input.touches[id];
       if (t[4]) sx += (t[0] - t[2]) / 50, sz -= (t[1] - t[3]) / 50;
@@ -180,7 +178,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     if (c.width != w || c.height != h) c.width = w, c.height = h;
     const lift = F[DOOR_HEIGHT];
     if (DIAGNOSTICS) globalThis.capture.camera(e, F, w / h);
-    else e.frame(dt, sx, sz, input.lookX, input.lookY, w / h);
+    else e.frame(dt, input.movement, sx, sz, input.lookX, input.lookY, w / h);
     let changed = lift != F[DOOR_HEIGHT] ? SHADOW : 0;
     const weapon = e.weapon_update(now), shot = weapon >>> 21;
     const charge = (weapon & 2047) / 1000;
