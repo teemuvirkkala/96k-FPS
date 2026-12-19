@@ -1,3 +1,4 @@
+import {launchRay} from './bolt.js';
 import {createHud} from './hud.js';
 import {createOverlay} from './overlay.js';
 import {createInput} from './input.js';
@@ -216,21 +217,15 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     input.charge = charge;
     input.ammo = ammo;
     const fired = weapon & 1 << 21;
-    if (fired) {
-      const power = (weapon >>> 11 & 1023) / 1000;
-      input.until = reduced.matches ? 0 : now + 120;
-      bolts.push({ray: F.slice(0, ray.length), power, distance: 0});
-    }
+    if (fired) input.until = reduced.matches ? 0 : now + 120;
     const recoil = Math.max(0, (input.until - now) / 120);
     if (fired || input.dirty || recoil || overlay.width != w || overlay.height != h) {
       const muzzle = drawGun(w, h, input, recoil, reduced.matches);
       if (fired) {
-        // Undo the view matrix's scaled right/up rows. The overlay uses
-        // 600 units along the short edge, positive Y down.
-        const b = bolts.at(-1), f = b.ray;
-        const axis = i => muzzle[i] / (300 * 1.43 * Math.hypot(f[i], f[i+4], f[i+8]));
-        const right = axis(0), up = -axis(1);
-        b.offset = [0,4,8].map(j => right * f[j] + up * f[j+1]);
+        const power = (weapon >>> 11 & 1023) / 1000;
+        const launch = F.slice(0, ray.length);
+        launchRay(launch, muzzle, e.aim_distance(), FRAME_EYE_START);
+        bolts.push({ray: launch, power, distance: 0});
       }
       input.dirty = recoil;
     }
@@ -304,12 +299,9 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       gl.depthMask(false);
       for (const b of bolts) {
         const f = b.ray, d = b.distance;
-        // Start at the projected barrel, then converge on the hit ray.
-        const depth = Math.max(.4, d);
-        const point = j => f[FRAME_EYE_START + j] + f[j*4+3] * depth +
-            b.offset[j] * .4 / (1 + d * .15);
+        const point = j => f[FRAME_EYE_START + j] + f[j*4+3] * d;
         gl.uniform1f(pw, b.power);
-        gl.uniform4f(pg, point(0), point(1), point(2), (b.power ? .52 : .14) * Math.min(1,depth/2));
+        gl.uniform4f(pg, point(0), point(1), point(2), (b.power ? .52 : .14) * Math.min(1,(d + .4)/2));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       // Stagger a few soft steam puffs at the original impact.
