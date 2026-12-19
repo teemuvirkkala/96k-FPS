@@ -5,7 +5,9 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.5.0-alpha** adds a pulse rifle. Aim at an orange cargo box and hold
+**Version 0.6.0-alpha** adds a pause menu. Open it to see how the game fits into 96 KiB.
+
+To try the pulse rifle, aim at an orange cargo box and hold
 the secondary trigger until the amber ring closes (one second). Release to
 destroy the box and any box resting on it.
 
@@ -19,10 +21,10 @@ destroy the box and any box resting on it.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
-| JS + shaders | 15,936 | 7,194 |
+| JS + shaders | 17,187 | 7,744 |
 | wasm | 20,190 | 10,670 |
-| Payload (JS + wasm together) | 36,129 | 18,922 |
-| **dist/index.html** | | **19,685 (20.0% of the budget)** |
+| Payload (JS + wasm together) | 37,380 | 19,509 |
+| **dist/index.html** | | **20,272 (20.6% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -90,6 +92,7 @@ For fixed-camera screenshots, sampling comparisons and source maps, see
 
 | | Desktop | Touch screen |
 |---|---|---|
+| Pause and read About | Esc or P | Tap Pause |
 | Move | W A S D or arrow keys | Drag on the left half of the screen |
 | Look | Mouse (click to lock the pointer) | Drag on the right half |
 | Pulse | Left click, hold to repeat | Tap or hold Fire on the right |

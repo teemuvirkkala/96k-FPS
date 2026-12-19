@@ -148,6 +148,9 @@ materials that show wear, and from light that bounces. Done in 0.3.0-alpha:
   `STRIPE` (parallel lines) and `DOTS` (a regular grid).
 - **Bounce light** (Lighting, item 3).
 
+Press Esc or P or tap Pause to freeze the game. About shows how the page size
+is counted against the 96 KiB budget. Resume returns to play.
+
 In 0.5.0-alpha the player carries a pulse rifle. Left click or tap Fire for one
 pulse, or hold to repeat every 160 ms. Holding the right mouse button or Charge
 fills an amber ring in one second. Release to fire. Only a full charge breaks

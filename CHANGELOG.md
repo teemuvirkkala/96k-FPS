@@ -2,6 +2,10 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.6.0-alpha
+
+- Add a pause menu with an About section explaining the 96 KiB limit.
+
 ## 0.5.0-alpha
 
 - Add a pulse rifle with single and automatic fire, a charge ring and right-side touch controls.
