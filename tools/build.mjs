@@ -1,7 +1,7 @@
 // Builds dist/index.html: one self-contained page of at most 96 KiB.
 //
 //   src/lib.rs  --cargo-->  wasm  --wasm-opt -Oz-->  wasm
-//   src/game.js + shaders  --esbuild--> minified JS
+//   src/game.js + imported modules + shaders  --esbuild--> bundled JS
 //   [3-byte JS length][JS][wasm]  --deflate-raw-->  payload
 //   dist/index.html = small HTML + boot script + <plaintext> + payload
 //
@@ -14,7 +14,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {deflateRawSync, constants} from 'node:zlib';
-import {transformSync} from 'esbuild';
+import {buildSync} from 'esbuild';
 import {readLayout} from './layout.mjs';
 
 export const BUDGET = 96 * 1024;
@@ -63,9 +63,11 @@ const glsl = (f) => {
   return lines.filter((l) => l[0] == '#').join('\n') + '\n' + body;
 };
 
-// 3. JS with the shaders inlined, minified into one function body.
-const game = readFileSync(at('src/game.js'), 'utf8');
-const js = transformSync(game, {
+// 3. Bundle the game modules into the single inline script, with shaders inlined.
+const result = buildSync({
+  entryPoints: [at('src/game.js')],
+  bundle: true,
+  write: false,
   minify: !debug,
   format: 'iife',
   target: 'es2022',
@@ -76,8 +78,8 @@ const js = transformSync(game, {
     DIAGNOSTICS: JSON.stringify(diagnostics),
     ...Object.fromEntries(Object.entries(layout).map(([name, value]) => [name, String(value)])),
   },
-}).code.trim();
-const jsBytes = Buffer.from(js);
+});
+const jsBytes = Buffer.from(result.outputFiles[0].contents);
 
 // 4. Payload.
 const raw = Buffer.concat([

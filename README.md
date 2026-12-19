@@ -159,7 +159,11 @@ src/geometry.rs     mesh primitives
 src/world.rs        corridor construction and contact map
 src/lighting.rs     baked probe lighting
 src/gameplay.rs    collision and player state
-src/game.js         WebGL2 set-up, input, frame loop
+src/game.js         game entry point and frame loop
+src/input.js        keyboard, pointer, touch, pause and firing controls
+src/overlay.js      weapon overlay drawing
+src/hud.js          page size, download link and error display
+src/render.js       WebGL shader and post-process helpers
 src/shaders/        vertex and fragment shaders
 tools/build.mjs     compile, minify, compress, pack into dist/index.html
 tools/serve.mjs     local server
