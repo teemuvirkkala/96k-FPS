@@ -12,6 +12,7 @@ uniform sampler2DArray B;  // tangent-space normal x, y + metalness + emission
 uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
 uniform sampler3D I;       // bounce light: 9 x 6 x 13 probes, red, green and blue side by side along x
 uniform sampler2D C;       // contact map, top-down over x -6.4..6.4, z -12.8..12.8 (lib.rs)
+uniform vec4 J;            // impact position and intensity
 uniform vec4 E;            // eye position, time
 uniform vec4 L[10];         // 5 x (light position, radius), 5 x (light colour, live power)
 uniform float X;           // 1: write linear colour for bloom (post.frag)
@@ -157,6 +158,8 @@ void main() {
     c += light.rgb * light.w * f * (cd + F * a2 * a2 / (al * al * x * x) * .5 / mix(2. * nl * nv, nl + nv, al));
   }
   c += a.rgb * b.a * 4. * em;
+  vec3 hit = P - J.xyz;
+  c += vec3(.12, .8, 1.) * J.w / (1. + 55. * dot(hit, hit));
   // Distance haze: a dim, desaturated blue-grey that takes a quarter of the
   // colour at the far end of the 24 m corridor. Linear, before exposure.
   c = mix(c, vec3(.035, .045, .055), 1. - exp(-.012 * length(E.xyz - P)));

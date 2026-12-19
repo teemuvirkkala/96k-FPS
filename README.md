@@ -5,8 +5,9 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.4.0-alpha** adds a service bay beyond the door straight ahead at spawn.
-Walk up to the illuminated frame to operate the door from either side.
+**Version 0.5.0-alpha** adds a pulse rifle. Aim at an orange cargo box and hold
+the secondary trigger until the amber ring closes (one second). Release to
+destroy the box and any box resting on it.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
 - Decisions: [docs/adr/](docs/adr/README.md)
@@ -18,10 +19,10 @@ Walk up to the illuminated frame to operate the door from either side.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
-| JS + shaders | 11,944 | 5,449 |
-| wasm | 19,344 | 10,161 |
-| Payload (JS + wasm together) | 31,291 | 16,519 |
-| **dist/index.html** | | **17,282 (17.6% of the budget)** |
+| JS + shaders | 15,226 | 6,879 |
+| wasm | 20,220 | 10,676 |
+| Payload (JS + wasm together) | 35,449 | 18,592 |
+| **dist/index.html** | | **19,355 (19.7% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -85,7 +86,9 @@ For fixed-camera screenshots, sampling comparisons and source maps, see
 |---|---|---|
 | Move | W A S D or arrow keys | Drag on the left half of the screen |
 | Look | Mouse (click to lock the pointer) | Drag on the right half |
-| Open or close nearby door | E | Tap Open or Close near the lower right |
+| Pulse | Left click, hold to repeat | Tap or hold Fire on the right |
+| Charge and release | Hold and release right mouse | Hold and release Charge on the right |
+| Open or close nearby door | E | Tap Open or Close above Charge |
 
 The first tap on a phone switches to full screen.
 

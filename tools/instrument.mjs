@@ -5,7 +5,7 @@ export function instrument(game) {
     if (game.split(from).length != 2) throw Error('Expected one renderer hook: ' + from);
     game = game.replace(from, to);
   }
-  replace('const n = e.init();', 'const n = e.init(), side = capture.prepare(e);');
+  replace('let n = e.init();', 'let n = e.init(), side = capture.prepare(e);');
   replace('gl.shaderSource(o, s)', 'gl.shaderSource(o, capture.shader(s))');
   replace('T, 10, i ?', 'T, Math.log2(side) + 1, i ?');
   replace('gl.SRGB8_ALPHA8, 512, 512', 'gl.SRGB8_ALPHA8, side, side');

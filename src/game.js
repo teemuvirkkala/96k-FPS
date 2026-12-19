@@ -13,9 +13,9 @@ const gl = c.getContext('webgl2', {powerPreference: 'high-performance', antialia
 if (!gl) throw 'WebGL2 is not available';
 
 WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
-  const n = e.init();
+  let n = e.init();
   const M = e.memory.buffer;
-  const F = new Float32Array(M, e.ptr(3), 62);
+  const F = new Float32Array(M, e.ptr(3), 65);
 
   const program = (vs, fs) => {
     const p = gl.createProgram();
@@ -33,7 +33,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const P = program(VS, FS);
   gl.useProgram(P);
   const u = (s) => gl.getUniformLocation(P, s);
-  const uV = u('V'), uE = u('E'), uL = u('L'), uH = u('H'), qH = gl.getUniformLocation(Q, 'H');
+  const impact = u('J'), uV = u('V'), uE = u('E'), uL = u('L'), uH = u('H'), qH = gl.getUniformLocation(Q, 'H');
   const O = program(PV, PF), uT = gl.getUniformLocation(O, 'T'), uB = gl.getUniformLocation(O, 'B'),
       uK = gl.getUniformLocation(O, 'K');
 
@@ -166,6 +166,137 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   action.onclick = (ev) => {
     if (!ev.detail) e.interact(); // Keyboard activation of the focused button.
   };
+  // Keep the gun in view space, above the room even against a wall. Only
+  // redraw the transparent layer during a shot, a charge or a resize.
+  const overlay = document.createElement('canvas'), g = overlay.getContext('2d');
+  overlay.style.cssText = 'inset:0;pointer-events:none';
+  c.after(overlay);
+  const cyan = '#52edff', hot = '#ffae36';
+  const drawGun = (w, h, charge, flash, power) => {
+    if (overlay.width != w || overlay.height != h) overlay.width = w, overlay.height = h;
+    g.resetTransform();
+    g.clearRect(0, 0, w, h);
+    const scale = Math.min(w, h) / 600;
+    g.setTransform(scale, 0, 0, scale, w / 2, h / 2);
+    const colour = charge || power && flash ? hot : cyan;
+    const ring = (x, y, radius, width, paint, fraction = 1) => {
+      g.beginPath();
+      g.arc(x, y, radius, -Math.PI / 2, (2 * fraction - .5) * Math.PI);
+      g.strokeStyle = paint;
+      g.lineWidth = width;
+      g.stroke();
+    };
+    ring(0, 0, 10, 3, '#00151faa');
+    ring(0, 0, 10, 1, '#fff');
+    ring(0, 0, 1, 2, '#fff');
+    if (charge) ring(0, 0, 13, 3, colour, charge);
+    // Two tapered rails around an exposed plasma channel.
+    const recoil = flash * (8 + 14 * power);
+    const x = 119 + recoil, y = h / scale / 2 - 169 + recoil;
+    if (flash) {
+      g.globalAlpha = flash;
+      g.strokeStyle = colour;
+      g.lineWidth = 6 + 13 * power;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(0, 0);
+      g.stroke();
+      g.strokeStyle = 'white';
+      g.lineWidth /= 3;
+      g.stroke();
+      ring(0, 0, 6 + (1 - flash) * (18 + 34 * power), 3, colour);
+      g.globalAlpha = 1;
+    }
+    g.translate(x, y);
+    g.transform(1, -.14, .68, 1, 0, 0);
+    const plate = (paint, ...points) => {
+      g.beginPath();
+      for (let i = 0; i < points.length; i += 2) g.lineTo(points[i], points[i+1]);
+      g.fillStyle = paint;
+      g.fill();
+    };
+    plate('#081017', -32, 3, 32, 3, 86, 230, -86, 230);
+    plate(colour, -8, 0, 8, 0, 22, 104, -22, 104);
+    plate('#efffff', -3, 0, 3, 0, 9, 104, -9, 104);
+    for (let i = 0; i < 2; i++) {
+      g.scale(-1, 1);
+      plate('#17212b', 9, 11, 16, -12, 31, -12, 42, 0, 76, 158, 26, 111);
+      plate('#637587', 16, -12, 31, -12, 51, 85, 25, 85);
+      plate('#a8bbc6', 16, -12, 20, -12, 30, 85, 25, 85);
+      plate('#293944', 31, -12, 42, 0, 64, 99, 51, 85);
+      for (let j = 0; j < 5; j++) {
+        const a = 12 + j * 13, b = 20 + j * 1.6;
+        plate(j < charge * 5 ? hot : '#101923', b, a, b+14, a, b+16, a+6, b+1, a+6);
+      }
+    }
+    plate('#394956', -72, 111, -51, 84, 51, 84, 72, 111, 95, 220, -95, 220);
+    plate('#101820', -72, 111, -47, 94, 47, 94, 72, 111, 88, 220, -88, 220);
+    ring(0, 146, 39, 8, '#45596b');
+    ring(0, 146, 31, 3, cyan);
+    ring(0, 146, 31, 6, hot, charge);
+    g.shadowColor = colour;
+    g.shadowBlur = 16 * scale;
+    ring(0, 146, 12, 10, colour);
+    if (charge || flash) ring(0, 0, 3 + 12 * charge, 6 + 14 * charge, colour);
+    g.shadowBlur = 0;
+  };
+
+  let firing = false, next = 0, start = null, pending = null, power = 0, until = 0, dirty = true;
+  const press = (alt) => {
+    if (alt) start = performance.now();
+    else {
+      firing = true;
+      if (start == null && pending == null) pending = 0;
+    }
+  };
+  const energy = now => Math.min(1, Math.max(0, (now - start) / 1000));
+  const release = (alt, cancel) => {
+    if (!alt) firing = false;
+    else if (start != null) {
+      if (!cancel) pending = energy(performance.now());
+      start = null;
+      dirty = true;
+    }
+  };
+  const reset = () => {
+    firing = false;
+    start = pending = null;
+    dirty = true;
+  };
+  onblur = reset;
+  document.onpointerlockchange = () => { if (!document.pointerLockElement) reset(); };
+  c.oncontextmenu = ev => ev.preventDefault();
+  c.onmousedown = ev => {
+    if (document.pointerLockElement == c && (ev.button == 0 || ev.button == 2)) press(ev.button == 2);
+  };
+  onmouseup = ev => {
+    if (document.pointerLockElement == c && (ev.button == 0 || ev.button == 2)) release(ev.button == 2);
+  };
+  if (navigator.maxTouchPoints) {
+    action.style.bottom = '144px';
+    for (const alt of [false, true]) {
+      const button = action.cloneNode();
+      button.hidden = false;
+      button.style.bottom = alt ? '82px' : '20px';
+      button.style.color = alt ? hot : cyan;
+      button.style.userSelect = 'none';
+      button.textContent = alt ? 'Charge' : 'Fire';
+      let finger = null;
+      button.oncontextmenu = ev => ev.preventDefault();
+      button.onpointerdown = ev => {
+        if (finger != null || ev.button) return;
+        ev.preventDefault();
+        button.setPointerCapture(finger = ev.pointerId);
+        press(alt);
+      };
+      button.onpointerup = button.onpointercancel = button.onlostpointercapture = ev => {
+        if (finger != ev.pointerId) return;
+        finger = null;
+        release(alt, ev.type != 'pointerup');
+      };
+      document.body.append(button);
+    }
+  }
   let prompt = 0;
   onkeydown = (ev) => {
     keys[ev.code] = 1;
@@ -178,7 +309,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   };
   const touches = {};  // pointerId -> [x, y, start x, start y, is stick]
   c.onpointerdown = (ev) => {
-    if (ev.pointerType == 'mouse') return c.requestPointerLock();
+    if (ev.pointerType == 'mouse') return document.pointerLockElement || c.requestPointerLock();
     if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => 0);
     touches[ev.pointerId] = [ev.clientX, ev.clientY, ev.clientX, ev.clientY, ev.clientX < innerWidth / 2];
   };
@@ -193,7 +324,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
 
   // HUD, once a second: frames, average and worst frame time, and the GPU's
   // time per frame where the browser offers a timer query (most desktops).
-  // The frame loop allocates nothing, so garbage collection cannot stall it:
+  // The idle frame loop reuses its buffers, so garbage collection cannot stall it:
   // queries are reused, uniforms are read from F at an offset.
   const tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'), queries = [], spare = [];
   let last = 0, frames = 0, second = 0, worst = 0, gpu = 0, gpuFrames = 0;
@@ -227,6 +358,26 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     if (c.width != w || c.height != h) c.width = w, c.height = h;
     const lift = F[60];
     e.frame(dt, sx, sz, lookX, lookY, w / h);
+    if (pending != null || (firing && start == null && now >= next)) {
+      power = pending || 0;
+      pending = null;
+      next = now + 160;
+      until = now + 120;
+      const count = e.shoot(power);
+      if (count) {
+        n = count;
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(M, e.ptr(2), n * 9));
+        gl.activeTexture(gl.TEXTURE5);
+        gl.texSubImage2D(D, 0, 0, 0, 256, 512, gl.RGBA, gl.UNSIGNED_BYTE,
+            new Uint8Array(M, e.ptr(6), 256 * 512 * 4));
+        shadows = 1;
+      }
+    }
+    const flash = Math.max(0, (until - now) / 120);
+    if (dirty || flash || start != null || overlay.width != w || overlay.height != h) {
+      drawGun(w, h, start == null ? 0 : energy(now), flash, power);
+      dirty = flash || start != null;
+    }
     if (lift != F[60]) shadows = 1;
     if (prompt != F[61]) {
       prompt = F[61];
@@ -260,6 +411,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     gl.uniformMatrix4fv(uV, false, F, 0, 16);
     gl.uniform4fv(uE, F, 16, 4);
     gl.uniform4fv(uL, F, 20, 40);
+    gl.uniform4f(impact, F[62], F[63], F[64], flash * (1 + power * 5));
     gl.uniform1f(uH, F[60]);
     gl.drawArrays(gl.TRIANGLES, 0, n);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, hdr ? targets[0] : null);

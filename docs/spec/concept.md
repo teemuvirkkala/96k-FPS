@@ -148,6 +148,12 @@ materials that show wear, and from light that bounces. Done in 0.3.0-alpha:
   `STRIPE` (parallel lines) and `DOTS` (a regular grid).
 - **Bounce light** (Lighting, item 3).
 
+In 0.5.0-alpha the player carries a pulse rifle. Left click or tap Fire for one
+pulse, or hold to repeat every 160 ms. Holding the right mouse button or Charge
+fills an amber ring in one second. Release to fire. Only a full charge breaks
+cargo. Shooting a lower box also destroys its load. Both touch buttons sit on
+the right, below the door control. See [ADR-0015](../adr/0015-pulse-rifle.md).
+
 In 0.4.0-alpha the corridor connects to an 8 m wide service bay. The lift door
 responds to E or a contextual touch button within 2.5 m of the doorway on either
 side. The button leaves both drag controls available. The door reverses if the
