@@ -543,8 +543,8 @@ static MATERIALS: &[u8] = &[
   SB, 6, 0, S(0.0), B(0.85), METAL, 6,
   NORMAL, 5, 26, END,
 
-  // 3 pipe: steel with a joint every metre; v runs round from the top
-  STRIPE, 0, 2, 0,
+  // 3 pipe: steel with a joint every 2 m; v runs round from the top
+  STRIPE, 0, 1, 0,
   SB, 1, 0, S(-12.0), B(1.0),               // r1 joints
   NOISE, 2, 16, 4, 91,
   COLOR, 2, 112, 116, 120, 150, 154, 158,
@@ -962,6 +962,32 @@ impl State {
             }
         }
     }
+    // A short sleeve around an existing pipe. The pipe closes the inside;
+    // annular end faces join its radius to the larger outer profile.
+    fn pipe_collar(&mut self, x: f32, y: f32, r: f32, z0: f32, z1: f32, m: i32) {
+        let outer = r + 0.02;
+        self.np = 0;
+        self.arc(x, y, outer, outer, PI / 2., PI * 2.5, 10, m, -1.);
+        self.sweep(z0, z1, 0.);
+        // The support closes the end at z0; cap only the exposed end.
+        for i in 0..10 {
+            let a0 = PI / 2. + PI * 2. * i as f32 / 10.;
+            let a1 = PI / 2. + PI * 2. * (i + 1) as f32 / 10.;
+            let (c0, s0) = (cs(a0), sn(a0));
+            let (c1, s1) = (cs(a1), sn(a1));
+            let point = |radius: f32, c: f32, s: f32| {
+                let px = x + radius * c;
+                let py = y + radius * s;
+                [px, py, z1, 0., 0., 1., px * 0.5, py * 0.5, m as f32]
+            };
+            self.quad(&[
+                point(r, c0, s0),
+                point(outer, c0, s0),
+                point(outer, c1, s1),
+                point(r, c1, s1),
+            ]);
+        }
+    }
     fn upper(&mut self, m: i32, strip: i32) {
         let h = if strip != 0 { 1.12 } else { 1. };
         self.line(RW, h, RW, WH, m);
@@ -1119,6 +1145,15 @@ impl State {
             // pipe brackets, between the ribs
             let z = i as f32 * 4. - 10.;
             self.cuboid(5.3, 2.2, z - 0.05, RW, 3.75, z + 0.05, 2, 2, 2, 0);
+            if i & 1 == 1 {
+                // Selected supports for the large positive-X pipe. The collar
+                // sits just beyond the bracket edge, where it stays visible.
+                self.pipe_collar(5.62, 2.95, 0.2, z + 0.05, z + 0.11, 3);
+                // Paired bolt heads sit on the bracket's exposed x=5.3 face.
+                for y in [2.3, 3.65] {
+                    self.cuboid(5.25, y - 0.04, z - 0.04, 5.34, y + 0.04, z + 0.04, 2, 2, 2, 0);
+                }
+            }
             self.cuboid(-RW, 2.55, z - 0.05, -5.3, 3.55, z + 0.05, 2, 2, 2, 0);
             self.cuboid(-5.35, 0., z - 0.05, -5.05, 0.4, z + 0.05, 2, -1, 2, 0);
         }
