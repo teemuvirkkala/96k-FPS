@@ -107,7 +107,7 @@ struct State {
     pl: [[f32; 6]; 48],
     contact: [Texel; CW * CH],
     pos: [f32; 2],
-    fr: [f32; 52],
+    fr: [f32; 62],
     nv: usize,
     nsolid: usize,
     nfeet: usize,
@@ -118,6 +118,8 @@ struct State {
     yaw: f32,
     pitch: f32,
     time: f32,
+    lift: f32,
+    opening: bool,
 
     #[cfg(feature = "diagnostics")]
     height: [[f32; TP]; NMAT],
@@ -146,7 +148,7 @@ static mut STATE: State = State {
     pl: [[0.; 6]; 48],
     contact: [[0; 4]; CW * CH],
     pos: [0.; 2],
-    fr: [0.; 52],
+    fr: [0.; 62],
     nv: 0,
     nsolid: 0,
     nfeet: 0,
@@ -157,6 +159,8 @@ static mut STATE: State = State {
     yaw: 0.,
     pitch: 0.,
     time: 0.,
+    lift: 0.,
+    opening: false,
 
     #[cfg(feature = "diagnostics")]
     height: [[0.; TP]; NMAT],
@@ -667,6 +671,8 @@ pub extern "C" fn init() -> i32 {
     s.yaw = 0.;
     s.pitch = 0.;
     s.time = 0.;
+    s.lift = 0.;
+    s.opening = false;
     s.nv = 0;
     s.nfeet = 0;
     s.nsolid = 0;
@@ -714,6 +720,10 @@ const RW: f32 = 6.;
 const WH: f32 = 3.2;
 const VH: f32 = 3.;
 const RZ: f32 = 12.;
+const PLAYER_RADIUS: f32 = 0.35;
+const DOOR_FRONT: f32 = -12.1;
+const DOOR_BACK: f32 = -12.3;
+const BAY_END: f32 = -21.;
 
 #[derive(Clone, Copy)]
 struct Pt {
@@ -1033,6 +1043,38 @@ impl State {
     }
 
     // Draw objects first so depth testing skips hidden shell fragments.
+    fn service_bay(&mut self) {
+        // Bulkhead, jambs and guide lights, visible from both sides.
+        for side in [-1., 1.] {
+            let span = |a: f32, b: f32| if side > 0. { (a, b) } else { (-b, -a) };
+            let (x, X) = span(1.9, RW);
+            self.cuboid(x, 0., -12.4, X, 6.3, -RZ, 1, -1, -1, SOLID);
+            let (x, X) = span(1.5, 1.9);
+            self.cuboid(x, 0., -12.55, X, 4.1, -11.85, 2, -1, 2, SOLID | REST);
+            let (x, X) = span(1.62, 1.78);
+            self.cuboid(x, 0.4, -12.57, X, 3.3, -11.83, 7, 7, 7, FIT);
+            let (x, X) = span(4., 4.2);
+            self.cuboid(x, 0., -21., X, 4.6, -12.4, 1, -1, -1, SOLID);
+            let (x, X) = span(3.75, 4.);
+            for z in [-19., -15.] {
+                self.cuboid(x, 0., z, X, 4.6, z + 0.35, 2, -1, -1, SOLID);
+            }
+        }
+        self.cuboid(-1.9, 4.1, -12.4, 1.9, 6.3, -RZ, 1, -1, -1, 0);
+        self.cuboid(-1.9, 3.7, -12.55, 1.9, 4.1, -11.85, 2, 2, -1, 0);
+        // Layer 6 tags the moving slab for both vertex shaders.
+        self.cuboid(-1.5, 0., DOOR_BACK, 1.5, 3.7, DOOR_FRONT, 6, 6, 6, FIT);
+        self.cuboid(-4., -0.1, -21., 4., 0., -RZ, -1, -1, 0, 0);
+        self.cuboid(-4., 4.6, -21., 4., 4.7, -12.4, -1, 2, -1, 0);
+        self.cuboid(-4., 0., -21.2, 4., 4.6, -21., 1, -1, -1, 0);
+        self.cuboid(-0.7, 4.4, -17.35, 0.7, 4.6, -16.65, 2, 4, -1, FIT);
+        self.cuboid(-2.8, 2.8, -21., 2.8, 3., -20.95, 7, 7, 7, FIT);
+        let cargo = FIT | SOLID | BV;
+        self.cuboid(-3.3, 0., -20., -2., 1.3, -18.7, 5, -1, 5, cargo);
+        self.cuboid(-3.2, 1.3, -19.9, -2.1, 2.4, -18.8, 5, -1, 5, FIT | BV);
+        self.cuboid(1.6, 0., -17., 3., 1.4, -15.6, 5, -1, 5, cargo);
+    }
+
     fn build(&mut self) {
         for i in -1..=1 {
             // ribs on buttresses
@@ -1157,46 +1199,11 @@ impl State {
             self.cuboid(-RW, 2.55, z - 0.05, -5.3, 3.55, z + 0.05, 2, 2, 2, 0);
             self.cuboid(-5.35, 0., z - 0.05, -5.05, 0.4, z + 0.05, 2, -1, 2, 0);
         }
-        for e in [-1., 1.] {
-            // doors at both ends
-            let a = e * RZ;
-            self.cuboid(
-                -1.9,
-                0.,
-                mn(a, e * (RZ - 0.15)),
-                1.9,
-                4.1,
-                mx(a, e * (RZ - 0.15)),
-                2,
-                -1,
-                2,
-                REST,
-            );
-            self.cuboid(
-                -1.5,
-                0.,
-                mn(a, e * (RZ - 0.25)),
-                1.5,
-                3.7,
-                mx(a, e * (RZ - 0.25)),
-                2,
-                -1,
-                2,
-                FIT | REST,
-            );
-            self.cuboid(
-                -0.7,
-                4.25,
-                mn(a, e * (RZ - 0.08)),
-                0.7,
-                4.4,
-                mx(a, e * (RZ - 0.08)),
-                7,
-                7,
-                7,
-                FIT,
-            );
-        }
+        // Sealed door behind spawn.
+        self.cuboid(-1.9, 0., 11.85, 1.9, 4.1, RZ, 2, -1, 2, REST);
+        self.cuboid(-1.5, 0., 11.75, 1.5, 3.7, RZ, 2, -1, 2, FIT | REST);
+        self.cuboid(-0.7, 4.25, 11.92, 0.7, 4.4, RZ, 7, 7, 7, FIT);
+        self.service_bay();
         let k = FIT | SOLID | REST | BV;
         self.cuboid(2., 0., -7., 3.2, 1.2, -5.8, 5, -1, 5, k); // cargo
         self.cuboid(-4., 0., 6., -2.8, 1.2, 7.2, 5, -1, 5, k);
@@ -1218,12 +1225,10 @@ impl State {
             if b.start {
                 continue;
             }
-            // End walls form a fan around the centre.
-            for e in [-1., 1.] {
-                let vertex = |x: f32, y: f32| [x, y, e * RZ, 0., 0., -e, x * 0.5, y * 0.5, 1.];
-                let centre = vertex(0., 2.5);
-                self.quad(&[vertex(a.x, a.y), vertex(b.x, b.y), centre, centre]);
-            }
+            // Only the spawn end is capped. The bay has a framed opening.
+            let vertex = |x: f32, y: f32| [x, y, RZ, 0., 0., -1., x * 0.5, y * 0.5, 1.];
+            let centre = vertex(0., 2.5);
+            self.quad(&[vertex(a.x, a.y), vertex(b.x, b.y), centre, centre]);
             let l = dist(a, b);
             if l < 1e-3 {
                 continue;
@@ -1305,11 +1310,12 @@ const RADIUS: f32 = 12.;
 
 // Bake the steady output. Only the live light and diffuser flicker.
 fn steady(i: usize) -> f32 {
-    LI * [1., 0.75, 1., 0.55][i]
+    LI * [1., 0.75, 1., 0.55, 1.][i]
 }
 
 #[inline(never)]
 fn lpos(i: usize) -> Vec3 {
+    if i == 4 { return [0., 4.38, -17.]; }
     [
         if i & 1 != 0 { 3. } else { -3. },
         4.38,
@@ -1324,7 +1330,7 @@ const LRGB: [Vec3; 5] = [
     [0.054, 0.701, 0.644],
     [1., 0.03, 0.014],
 ];
-const TINT: [usize; 4] = [0; 4];
+const TINT: [usize; 5] = [0, 0, 0, 0, 1];
 fn lcol(i: usize) -> &'static Vec3 {
     &LRGB[TINT[i]]
 }
@@ -1467,10 +1473,18 @@ impl State {
 }
 
 impl State {
+    fn under_door(&self) -> bool {
+        self.pos[1] > DOOR_BACK - PLAYER_RADIUS && self.pos[1] < DOOR_FRONT + PLAYER_RADIUS
+    }
+
+    fn in_reach(&self) -> bool {
+        ab(self.pos[0]) < 1.9 && ab(self.pos[1] + 12.2) < 2.5 && !self.under_door()
+    }
+
     // Resolve one axis at a time against the room and expanded rectangles.
-    fn move_axis(&mut self, axis: usize, d: f32, limit: f32) {
-        const R: f32 = 0.35;
-        self.pos[axis] = mx(-limit + R, mn(limit - R, self.pos[axis] + d));
+    fn move_axis(&mut self, axis: usize, d: f32, low: f32, high: f32) {
+        const R: f32 = PLAYER_RADIUS;
+        self.pos[axis] = mx(low + R, mn(high - R, self.pos[axis] + d));
         for s in &self.solid[..self.nsolid] {
             let [x, z] = self.pos;
             if x > s[0] - R && x < s[2] + R && z > s[1] - R && z < s[3] + R {
@@ -1486,7 +1500,16 @@ impl State {
     }
 }
 
-// View-projection, eye and time, four light positions and radii, four colours and powers.
+#[unsafe(no_mangle)]
+pub extern "C" fn interact() {
+    // SAFETY: single-threaded, non-reentrant wasm instance.
+    let s = unsafe { &mut *(&raw mut STATE) };
+    if s.in_reach() {
+        s.opening = !s.opening;
+    }
+}
+
+// View-projection, eye and time, five lights, door height and action.
 #[unsafe(no_mangle)]
 pub extern "C" fn frame(
     dt: f32,
@@ -1514,8 +1537,22 @@ pub extern "C" fn frame(
     if !cfg!(feature = "diagnostics") {
         let l = strafe * strafe + fwd * fwd;
         let k = 4.5 * dt / if l > 1. { sqr(l) } else { 1. };
-        s.move_axis(0, (cy * strafe + sy * fwd) * k, FW);
-        s.move_axis(1, (sy * strafe - cy * fwd) * k, RZ - 0.25);
+        // Reverse if someone enters the closing door's travel.
+        if s.under_door() {
+            s.opening = true;
+        }
+        s.lift = sat(s.lift + if s.opening { dt * 1.5 } else { -dt * 1.5 });
+        s.move_axis(0, (cy * strafe + sy * fwd) * k, -FW, FW);
+        let (low, high) = if s.lift < 0.55 {
+            if s.pos[1] > -12.2 {
+                (DOOR_FRONT, RZ - 0.25)
+            } else {
+                (BAY_END, DOOR_BACK)
+            }
+        } else {
+            (BAY_END, RZ - 0.25)
+        };
+        s.move_axis(1, (sy * strafe - cy * fwd) * k, low, high);
     }
     let [ex, ez] = s.pos;
     let ey = 1.65;
@@ -1542,12 +1579,14 @@ pub extern "C" fn frame(
     s.row(2, -fx * A, -fy * A, -fz * A, dot * A + Bz);
     s.row(3, fx, fy, fz, -dot);
     let t = s.time;
+    s.fr[60] = smooth(s.lift) * 3.7;
+    s.fr[61] = if !s.in_reach() { 0. } else if s.opening { -1. } else { 1. };
     let fr = &mut s.fr;
     fr[16] = ex;
     fr[17] = ey;
     fr[18] = ez;
     fr[19] = t;
-    for i in 0..4 {
+    for i in 0..5 {
         let p = lpos(i);
         fr[23 + i * 4] = RADIUS;
         // A failing tube goes dark in bursts, panel and light together.
@@ -1559,9 +1598,9 @@ pub extern "C" fn frame(
         };
         for j in 0..3 {
             fr[20 + i * 4 + j] = p[j];
-            fr[36 + i * 4 + j] = lcol(i)[j];
+            fr[40 + i * 4 + j] = lcol(i)[j];
         }
-        fr[39 + i * 4] = steady(i) * b;
+        fr[43 + i * 4] = steady(i) * b;
     }
     fr.as_ptr()
 }

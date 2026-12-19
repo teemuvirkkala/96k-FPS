@@ -13,7 +13,7 @@ uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
 uniform sampler3D I;       // bounce light: 9 x 6 x 13 probes, red, green and blue side by side along x
 uniform sampler2D C;       // contact map, top-down over x -6.4..6.4, z -12.8..12.8 (lib.rs)
 uniform vec4 E;            // eye position, time
-uniform vec4 L[8];         // 4 x (light position, radius), 4 x (light colour, live power)
+uniform vec4 L[10];         // 5 x (light position, radius), 5 x (light colour, live power)
 uniform float X;           // 1: write linear colour for bloom (post.frag)
 out vec4 o;
 
@@ -111,13 +111,18 @@ void main() {
   // nearest contact, the others their height above the surface they stand on.
   vec3 m = texture(C, (P.xz + N.xz * .05) / vec2(12.8, 25.6) + .5).rgb;
   float y = N.y > .9 ? (P.y < .3 ? m.r : m.g) * .64 - .32 : P.y - m.b * 2.55;
+  // The bay lies outside the corridor's contact and probe grids.
+  if (P.z < -12.) {
+    c = (cd + f0) * vec3(.12, .09, .065);
+    y = N.y > .9 ? min(4. - abs(P.x), P.z + 21.) : P.y;
+  }
   if (y >= 0.) c *= mix(.3, 1., smoothstep(0., .2, y));
 
   vec3 em = vec3(1);  // colour and brightness of the panel this pixel belongs to
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 5; i++) {
     vec3 l = L[i].xyz - P;
     float d = length(l), z = l.y;
-    vec4 light = L[i + 4];
+    vec4 light = L[i + 5];
     // Square only the tint to preserve colour through ACES. Scale the
     // diffuser linearly with live power relative to LI in lib.rs.
     if (d < 1.) em = light.rgb * light.rgb * (light.w / 12.);

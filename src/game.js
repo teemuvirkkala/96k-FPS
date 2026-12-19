@@ -15,7 +15,7 @@ if (!gl) throw 'WebGL2 is not available';
 WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const n = e.init();
   const M = e.memory.buffer;
-  const F = new Float32Array(M, e.ptr(3), 52);
+  const F = new Float32Array(M, e.ptr(3), 62);
 
   const program = (vs, fs) => {
     const p = gl.createProgram();
@@ -33,7 +33,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const P = program(VS, FS);
   gl.useProgram(P);
   const u = (s) => gl.getUniformLocation(P, s);
-  const uV = u('V'), uE = u('E'), uL = u('L');
+  const uV = u('V'), uE = u('E'), uL = u('L'), uH = u('H'), qH = gl.getUniformLocation(Q, 'H');
   const O = program(PV, PF), uT = gl.getUniformLocation(O, 'T'), uB = gl.getUniformLocation(O, 'B'),
       uK = gl.getUniformLocation(O, 'K');
 
@@ -91,14 +91,13 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const SM = 1024, T = gl.TEXTURE_2D_ARRAY, shadowTexture = gl.createTexture();
   gl.activeTexture(gl.TEXTURE2);
   gl.bindTexture(T, shadowTexture);
-  gl.texStorage3D(T, 1, gl.DEPTH_COMPONENT24, SM, SM, 4);
+  gl.texStorage3D(T, 1, gl.DEPTH_COMPONENT24, SM, SM, 5);
   gl.texParameteri(T, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
   gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.uniform1i(u('S'), 2);
   const FB = gl.FRAMEBUFFER, shadowBuffer = gl.createFramebuffer();
-  // Nothing moves yet, so the shadow maps are drawn once (ADR-0007). Set
-  // `shadows` again when something moves. #shadows in the address redraws
+  // Refresh cached shadows during door motion (ADR-0007). #shadows in the address redraws
   // them every frame, to measure what that costs.
   const everyFrame = location.hash == '#shadows';
   let shadows = 1;
@@ -156,7 +155,22 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   // Input. Keyboard and mouse (pointer lock) on desktop. On touch screens the
   // left half of the screen is a movement stick, the right half turns the view.
   const keys = {};
-  onkeydown = (ev) => keys[ev.code] = 1;
+  const action = document.createElement('button');
+  action.style.cssText = 'position:fixed;right:7%;bottom:18%;min-width:96px;height:52px;border:1px solid #8ff;border-radius:8px;background:#10242ddd;color:white;font:bold 16px monospace;touch-action:none';
+  action.hidden = true;
+  document.body.append(action);
+  // A second finger can operate the door while the first holds the stick.
+  action.onpointerdown = (ev) => {
+    if (ev.button == 0) e.interact();
+  };
+  action.onclick = (ev) => {
+    if (!ev.detail) e.interact(); // Keyboard activation of the focused button.
+  };
+  let prompt = 0;
+  onkeydown = (ev) => {
+    keys[ev.code] = 1;
+    if (ev.code == 'KeyE' && !ev.repeat) e.interact();
+  };
   onkeyup = (ev) => keys[ev.code] = 0;
   let lookX = 0, lookY = 0;
   onmousemove = (ev) => {
@@ -211,7 +225,14 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     const r = Math.min(devicePixelRatio, 2);
     const w = c.clientWidth * r | 0, h = c.clientHeight * r | 0;
     if (c.width != w || c.height != h) c.width = w, c.height = h;
+    const lift = F[60];
     e.frame(dt, sx, sz, lookX, lookY, w / h);
+    if (lift != F[60]) shadows = 1;
+    if (prompt != F[61]) {
+      prompt = F[61];
+      action.hidden = !prompt;
+      action.textContent = (navigator.maxTouchPoints ? '' : '[E] ') + (prompt > 0 ? 'Open' : 'Close');
+    }
     lookX = lookY = 0;
 
     if (tq) {
@@ -221,9 +242,10 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     if (shadows || everyFrame) {
       shadows = 0;
       gl.useProgram(Q);
+      gl.uniform1f(qH, F[60]);
       gl.bindFramebuffer(FB, shadowBuffer);
       gl.viewport(0, 0, SM, SM);
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 5; i++) {
         gl.framebufferTextureLayer(FB, gl.DEPTH_ATTACHMENT, shadowTexture, 0, i);
         gl.clear(gl.DEPTH_BUFFER_BIT);
         gl.uniform3fv(uQ, F, 20 + i * 4, 3);
@@ -237,7 +259,8 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(uV, false, F, 0, 16);
     gl.uniform4fv(uE, F, 16, 4);
-    gl.uniform4fv(uL, F, 20, 32);
+    gl.uniform4fv(uL, F, 20, 40);
+    gl.uniform1f(uH, F[60]);
     gl.drawArrays(gl.TRIANGLES, 0, n);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, hdr ? targets[0] : null);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);

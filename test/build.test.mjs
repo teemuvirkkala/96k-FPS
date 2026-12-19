@@ -17,7 +17,7 @@ const load = () => new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).ex
 
 // SHA-256 of the generated textures, vertices, bounce light and contact map. Content changes on purpose
 // change it: update the value with the one this test prints.
-const GOLDEN = '9fd06cb273d8e147e2bb32c4a593a0b7fadb75eca94966edbca32d6f438de819';
+const GOLDEN = '34e3d818294c12403d57583e8f872767c39360bbc7de99a24cc6f93d33932107';
 
 test('the page fits in 96 KiB', () => {
   assert.ok(html.length <= BUDGET, `${html.length} bytes`);
@@ -53,18 +53,18 @@ test('generation gives the same bytes every time', () => {
 test('corridor lights keep their gains when the failing tube flickers', () => {
   const e = load();
   e.init();
-  const f = new Float32Array(e.memory.buffer, e.ptr(3), 52);
+  const f = new Float32Array(e.memory.buffer, e.ptr(3), 62);
   const gains = [1, .75, 1, .55];
   let on = false, off = false;
   for (let step = 0; step < 200; step++) {
     e.frame(.05, 0, 0, 0, 0, 16 / 9);
-    const dark = f[51] === 0;
+    const dark = f[55] === 0;
     off ||= dark;
     on ||= !dark;
     for (let i = 0; i < 4; i++) {
       assert.equal(f[23 + 4 * i], 12);
       const power = i === 3 && dark ? 0 : 12 * gains[i];
-      assert.ok(Math.abs(f[39 + 4 * i] - power) < 1e-5);
+      assert.ok(Math.abs(f[43 + 4 * i] - power) < 1e-5);
     }
   }
   assert.ok(on && off);
@@ -73,7 +73,7 @@ test('corridor lights keep their gains when the failing tube flickers', () => {
 test('the player stays in the corridor and out of buttresses and cargo', () => {
   const e = load();
   e.init();
-  const f = new Float32Array(e.memory.buffer, e.ptr(3), 52);
+  const f = new Float32Array(e.memory.buffer, e.ptr(3), 62);
   for (let turn = 0; turn < 16; turn++) {
     e.frame(0, 0, 0, .4, 0, 1);
     for (let i = 0; i < 300; i++) {
@@ -83,7 +83,7 @@ test('the player stays in the corridor and out of buttresses and cargo', () => {
       for (const pz of [-8, 0, 8]) assert.ok(!(Math.abs(x) > 4.6 - .34 && Math.abs(z - pz) < .3 + .34), `in a buttress: ${x}, ${z}`);
     }
   }
-  assert.ok(f.slice(0, 52).every(Number.isFinite));
+  assert.ok(f.slice(0, 62).every(Number.isFinite));
 });
 
 test('the contact map is dark only at contacts', () => {
@@ -132,4 +132,38 @@ test('seven wall profiles retain their characteristic contrast', () => {
   assert.ok(red(8, 40, 128) > red(8, 48, 128)); // rib
   assert.ok(red(8, 220, 128) > red(8, 226, 128)); // handle
   assert.ok(red(9, 64, 64) > red(9, 96, 64)); // diagonal brace
+});
+
+test('the lift door works from both sides and protects the threshold', () => {
+  const e = load();
+  e.init();
+  const f = new Float32Array(e.memory.buffer, e.ptr(3), 62);
+  const walk = (forward, steps, strafe = 0) => {
+    for (let i = 0; i < steps; i++) e.frame(.1, strafe, forward, 0, 0, 1);
+    return f[18];
+  };
+  e.interact(); // Out of reach at spawn.
+  assert.ok(Math.abs(walk(1, 60) + 11.75) < .001);
+  assert.equal(f[61], 1);
+  e.interact();
+  assert.ok(walk(1, 3) > -12);
+  assert.ok(f[60] > 0 && f[60] < 1.65);
+  assert.ok(walk(1, 1) < -12);
+  assert.equal(f[61], 0);
+  e.interact(); // Standing under the door.
+  walk(0, 8);
+  assert.ok(f[60] > 3.6);
+  walk(1, 3);
+  assert.equal(f[61], -1);
+  e.interact();
+  walk(0, 8);
+  assert.ok(Math.abs(walk(-1, 8) + 12.65) < .001);
+  assert.equal(f[60], 0);
+  e.interact();
+  assert.ok(Math.abs(walk(1, 30) + 20.65) < .001);
+  assert.equal(f[61], 0);
+  walk(0, 12, 1);
+  assert.ok(Math.abs(f[16] - 3.65) < .001);
+  walk(0, 9, -1);
+  assert.ok(walk(-1, 25) > -11);
 });

@@ -5,8 +5,8 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.3.22-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
-floor costs before any content is planned.
+**Version 0.4.0-alpha** adds a service bay beyond the door straight ahead at spawn.
+Walk up to the illuminated frame to operate the door from either side.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
 - Decisions: [docs/adr/](docs/adr/README.md)
@@ -17,11 +17,11 @@ floor costs before any content is planned.
 
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
-| HTML + boot script | 764 | 764 |
-| JS + shaders | 11,132 | 5,035 |
-| wasm | 18,093 | 9,589 |
-| Payload (JS + wasm together) | 29,228 | 15,488 |
-| **dist/index.html** | | **16,252 (16.5% of the budget)** |
+| HTML + boot script | 763 | 763 |
+| JS + shaders | 11,944 | 5,449 |
+| wasm | 19,344 | 10,161 |
+| Payload (JS + wasm together) | 31,291 | 16,519 |
+| **dist/index.html** | | **17,282 (17.6% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -44,11 +44,11 @@ Both samples use trilinear filtering. The arrays add 8x anisotropic filtering
 ([ADR-0013](docs/adr/0013-texture-filtering.md)). The canvas uses up to 2 device pixels per CSS pixel.
 On the deck and walls the shader shuffles and mirrors whole
 1 m panels. Straight side walls also use pairs of ribbed and access-hatch panels (1 × 2 m) and X-braced 2 × 2 m plates
-([ADR-0009](docs/adr/0009-panel-shuffle.md)). The corridor has 11,382 vertices (up from
-10,626), including its vaulted cross-section, ribs, pipes, clamp collars, bolt heads, framed
+([ADR-0009](docs/adr/0009-panel-shuffle.md)). The scene has 11,592 vertices, including the corridor’s vaulted cross-section, ribs, pipes, clamp collars, bolt heads, framed
 vents, hanging lights, ladder cable trays, doors and cargo. Crates and buttresses have
-chamfered vertical edges. The 32,768-vertex buffer has 21,386 slots free. Four lights cast real-time
-shadows in cool white from a shared colour palette, and bounce light is baked into a grid of probes at load
+chamfered vertical edges. The 32,768-vertex buffer has 21,176 slots free. Four cool corridor lights and a warm
+service bay light cast shadows that update as the door moves. The bay uses warm ambient
+light. Corridor bounce light is baked into a grid of probes at load
 ([ADR-0008](docs/adr/0008-baked-bounce-light.md)). Where crates, buttresses, ribs and walls
 meet the surface below them, a contact map baked from their footprints darkens the bounce
 light within 20 cm ([ADR-0010](docs/adr/0010-contact-map.md)).
@@ -85,6 +85,7 @@ For fixed-camera screenshots, sampling comparisons and source maps, see
 |---|---|---|
 | Move | W A S D or arrow keys | Drag on the left half of the screen |
 | Look | Mouse (click to lock the pointer) | Drag on the right half |
+| Open or close nearby door | E | Tap Open or Close near the lower right |
 
 The first tap on a phone switches to full screen.
 
