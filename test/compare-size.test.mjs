@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -52,5 +52,23 @@ test('missing and invalid requested reports fail with a diagnostic', () => {
     assert.throws(() => readBaseline(join(dir, 'missing.json')), /ENOENT/);
   } finally {
     rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+test('only architecture comparisons above +100 B warn and still succeed', t => {
+  const dir = mkdtempSync(join(tmpdir(), '96k-review-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const baseline = join(dir, 'base.json');
+  const bytes = readFileSync(new URL('../dist/index.html', import.meta.url)).length;
+  const cli = new URL('../tools/compare-size.mjs', import.meta.url).pathname;
+  for (const [delta, architecture, warns] of [
+    [-101, true, false], [100, true, false], [101, true, true], [101, false, false],
+  ]) {
+    writeFileSync(baseline, JSON.stringify(report(bytes - delta)));
+    const args = [cli, baseline];
+    if (architecture) args.push('--architecture');
+    const result = spawnSync(process.execPath, args, {encoding: 'utf8'});
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr.includes('Architecture review'), warns);
   }
 });

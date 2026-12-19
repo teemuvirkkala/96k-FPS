@@ -48,6 +48,13 @@ npm run build
 npm run compare-size -- /tmp/96k-base-size.json
 ```
 
+For **architecture-only PRs**, aim for zero growth. Run
+`npm run compare-size -- /tmp/96k-base-size.json --architecture` and report both
+final HTML byte counts and the signed delta. Explain any increase. Above **+100 B**,
+also include the measured result of at least one optimization attempt and why the
+remaining cost is worthwhile. The warning leaves the exit code unchanged.
+The 98,304-byte build limit still applies to every PR.
+
 The comparison reports the final `index.html` byte delta and, for JSON reports, raw and
 packed component deltas. Component measurements are diagnostic and do not add up to the
 page size: JavaScript and Wasm compress together in the final payload. Reports are JSON

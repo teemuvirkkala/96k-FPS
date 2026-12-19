@@ -8,6 +8,12 @@ What it does (version, if it changes): the change in one line. Page: N bytes (x.
 
 - The main changes, one bullet each, with links to ADRs or the concept where they apply.
 
+<!-- Architecture-only PRs: aim for zero growth. Run
+npm run compare-size -- <baseline.json|baseline.html> --architecture
+with identical clean builds. Give both final HTML sizes and signed delta. Explain any
+growth. Above +100 B include a measured optimization attempt and justify the remaining
+cost. This is a soft review threshold. The 98,304-byte cap is mandatory. -->
+
 <!-- If the page size changed, paste the table `npm run build` prints. -->
 
 Tested: `npm test`; screenshots in headless Chromium (desktop, Pixel 7) with `npm run shot`.
