@@ -7,6 +7,7 @@
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
+    "compare-size": "node tools/compare-size.mjs",
     "test": "node tools/build.mjs && node --test test/*.test.mjs",
     "serve": "node tools/serve.mjs",
     "shot": "node tools/shot.mjs",

@@ -12,6 +12,7 @@
 
 import {execFileSync} from 'node:child_process';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {dirname, resolve} from 'node:path';
 import {deflateRawSync, constants} from 'node:zlib';
 import {instrument} from './instrument.mjs';
 import {transformSync} from 'esbuild';
@@ -22,6 +23,20 @@ const at = (p) => root + p;
 const debug = process.argv.includes('--debug');
 const {version} = JSON.parse(readFileSync(at('package.json'), 'utf8'));
 const diagnostics = process.argv.includes('--diagnostics');
+const reportArg = process.argv.indexOf('--report');
+const reportPath = reportArg < 0 ? null : process.argv[reportArg + 1];
+if (reportArg >= 0 && (!reportPath || reportPath.startsWith('--'))) {
+  console.error('Usage: node tools/build.mjs [--report <path>]');
+  process.exit(1);
+}
+if (diagnostics && reportPath) {
+  console.error('--report is available for production builds, not diagnostics builds');
+  process.exit(1);
+}
+if (reportPath && resolve(process.cwd(), reportPath) === resolve(at('dist/index.html'))) {
+  console.error('--report cannot overwrite dist/index.html');
+  process.exit(1);
+}
 const output = diagnostics ? 'dist/diagnostics/' : 'dist/';
 mkdirSync(at(output), {recursive: true});
 const features = diagnostics ? ['--features', process.argv.includes('--large') ? 'large-maps' : 'diagnostics'] : [];
@@ -93,7 +108,13 @@ const rows = [
 console.log('part'.padEnd(22) + 'raw'.padStart(8) + 'packed'.padStart(9));
 for (const [name, r, p] of rows) console.log(name.padEnd(22) + String(r).padStart(8) + String(p).padStart(9));
 console.log(`version ${version}, budget used: ${(100 * html.length / BUDGET).toFixed(1)}% of ${BUDGET} bytes`);
-writeFileSync(at('dist/size.json'), JSON.stringify(Object.fromEntries(rows.map(([n, r, p]) => [n, {raw: r, packed: p}])), null, 2) + '\n');
+const sizeReport = JSON.stringify(Object.fromEntries(rows.map(([n, r, p]) => [n, {raw: r, packed: p}])), null, 2) + '\n';
+writeFileSync(at('dist/size.json'), sizeReport);
+if (reportPath) {
+  const destination = resolve(process.cwd(), reportPath);
+  mkdirSync(dirname(destination), {recursive: true});
+  writeFileSync(destination, sizeReport);
+}
 if (html.length > BUDGET) {
   console.error(`dist/index.html is ${html.length - BUDGET} bytes over budget`);
   process.exit(1);
