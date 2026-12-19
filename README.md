@@ -70,6 +70,7 @@ npm run build   # writes dist/index.html
 npm test        # builds, then checks size, unpacking, determinism and collision
 npm run serve   # serves dist/ on port 8000
 npm run shot    # screenshots in headless Chromium (desktop + Pixel 7); needs Playwright
+npm run shot:pipe-support-x  # fixed oblique view of the +X pipe bracket near z=2
 ```
 
 For fixed-camera screenshots, sampling comparisons and source maps, see
