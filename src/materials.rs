@@ -27,6 +27,7 @@ pub(super) const METAL: u8 = 14;
 pub(super) const STRIPE: u8 = 15;
 pub(super) const DOTS: u8 = 16;
 pub(super) const TO: u8 = 17;
+const RELIEF: u8 = 18; // height register, border inset in recipe units
 
 // As the C macros, which compute in double: SB scale in 1/8 steps, bias in
 // 1/32 steps, and the gloss byte for perceptual roughness r.
@@ -111,11 +112,29 @@ pub(super) fn brick(x: f32, y: f32, p: &[u8; 7]) -> f32 {
     sat((e - p[2] as f32) / (p[3] as i32 + 1) as f32)
 }
 
-pub(super) const PARAM_COUNT: [u8; 18] = [0, 4, 4, 7, 3, 3, 4, 4, 7, 8, 1, 1, 1, 2, 1, 3, 2, 3];
+pub(super) const PARAM_COUNT: [u8; 19] = [0, 4, 4, 7, 3, 3, 4, 4, 7, 8, 1, 1, 1, 2, 1, 3, 2, 3, 2];
+
+// Signed distance into a shape, with a two-unit bevel.
+fn band(d: f32) -> f32 {
+    sat(0.5 * d)
+}
+
+fn ridge(distance: f32, centre: f32, half_width: f32) -> f32 {
+    band(half_width - ab(distance - centre))
+}
+
+// Each mask carries its height and tone strengths. Combine heights before
+// adding to the field, and apply the resulting tone only once.
+fn inset(h: &mut f32, recess: [f32; 3], raised: [f32; 3]) -> f32 {
+    let [base, depth, dark] = recess;
+    let [top, rise, light] = raised;
+    *h += rise * top - depth * base;
+    1. - dark * base + light * top
+}
 
 // Sculpt the seven faces in the existing wall layers before differentiating
 // the height field. Coordinates are in recipe units (128 per metre).
-pub(super) fn wall_face(m: usize, x: f32, y: f32, h: &mut f32, colour: &mut [f32; 3]) {
+fn relief(m: usize, border: f32, x: f32, y: f32, h: &mut f32, colour: &mut [f32; 3]) {
     let width = if m == 9 { 256. } else { 128. };
     let height = if m == 1 { 128. } else { 256. };
     let u = fra(x / width) * width;
@@ -124,17 +143,16 @@ pub(super) fn wall_face(m: usize, x: f32, y: f32, h: &mut f32, colour: &mut [f32
     let dy = mn(v, height - v);
     let edge = mn(dx, dy);
     let inside = sat((edge - CENTRE as f32) / (CENTRE_BEVEL + 1) as f32);
-    let band = |d: f32| sat(0.5 * d);
     let tone;
     if m == 9 {
         // Diagonal stiffeners meet the inside of the perimeter frame.
-        let brace = inside * band(9. - ab(dx - dy));
+        let brace = inside * ridge(dx, dy, 9.);
         *h += 0.42 * brace;
         tone = 1. - 0.28 * (inside - brace);
     } else if m == 8 {
         if x < 128. {
             // Five vertical ribs on the tall plate.
-            let rib = inside * band(4. - ab(fra(u / 16.) - 0.5) * 16.);
+            let rib = inside * ridge(fra(u / 16.) * 16., 8., 4.);
             *h = lerp(*h, 1.2, rib);
             tone = 1. + 0.18 * rib;
         } else {
@@ -143,33 +161,25 @@ pub(super) fn wall_face(m: usize, x: f32, y: f32, h: &mut f32, colour: &mut [f32
             let b = ab(v - 128.);
             let pocket = band(mn(9. - a, 25. - b));
             let handle = band(mn(4. - a, 21. - b));
-            *h += 0.95 * handle - 0.48 * pocket;
-            tone = 1. - 0.72 * pocket + 0.89 * handle;
+            tone = inset(h, [pocket, 0.48, 0.72], [handle, 0.95, 0.89]);
         }
     } else if y >= 128. {
-        if x < 128. {
-            // Recess the centre below the surrounding rim.
-            *h -= 0.7 * inside;
-            tone = 1. - 0.26 * inside;
-        } else {
-            // Quiet painted plate, with a shallow centre and no corner cuts.
-            *h -= 0.32 * inside;
-            tone = 1.;
-        }
+        // Deep recess on the left, shallow painted plate on the right.
+        let (depth, dark) = if x < 128. { (0.7, 0.26) } else { (0.32, 0.) };
+        tone = inset(h, [inside, depth, dark], [0.; 3]);
     } else if x < 128. {
         // Four bolt heads seated in dark circular sockets around the vent.
-        let a = dx - 12.;
-        let b = dy - 12.;
+        let a = dx - border;
+        let b = dy - border;
         let radius = sqr(a * a + b * b);
         let socket = band(7. - radius);
         let bolt = band(4.5 - radius);
-        *h += 0.65 * bolt - 0.25 * socket;
-        tone = 1. - 0.7 * socket + 0.92 * bolt;
+        tone = inset(h, [socket, 0.25, 0.7], [bolt, 0.65, 0.92]);
     } else {
         // A second raised frame separated from the centre by a channel.
-        let frame = band(5. - ab(edge - 12.));
+        let frame = ridge(edge, border, 5.);
         *h += 0.36 * frame;
-        tone = 1. - 0.32 * band(4. - ab(edge - 18.));
+        tone = 1. - 0.32 * ridge(edge, border + 6., 4.);
     }
     for channel in colour {
         *channel *= tone;
@@ -204,18 +214,6 @@ impl Materials {
             let r = |k: usize| a[k] as usize & 7; // register operand
             let (d, r1, r2, r3) = (r(0), r(1), r(2), r(3));
             let p = &[a[1], a[2], a[3], a[4], a[5], a[6], a[7]];
-            if op == NORMAL && (m == 1 || m >= 8) {
-                let unit = RECIPE_SIZE / TS as f32;
-                for i in 0..TP {
-                    wall_face(
-                        m,
-                        ((i % TS) as f32 + 0.5) * unit,
-                        ((i / TS) as f32 + 0.5) * unit,
-                        &mut reg[d][i],
-                        &mut self.col[i],
-                    );
-                }
-            }
             for i in 0..TP {
                 let (px, py) = (i % TS, i / TS);
                 let (x, y) = ((px as f32 + 0.5) / TS as f32, (py as f32 + 0.5) / TS as f32);
@@ -255,6 +253,9 @@ impl Materials {
                     GLOSS => alb[i][3] = (sat(reg[d][i]) * 255.0) as u8,
                     EMIT => nrm[i][3] = (sat(reg[d][i]) * 255.0) as u8,
                     METAL => nrm[i][2] = (sat(reg[d][i]) * 255.0) as u8,
+                    RELIEF => {
+                        relief(m, a[1] as f32, x * RECIPE_SIZE, y * RECIPE_SIZE, &mut reg[d][i], c)
+                    }
                     NORMAL => {
                         // A texel step shrinks as resolution rises. Keep the same slope per tile.
                         let k = a[1] as f32 / 8.0 * TS as f32 / RECIPE_SIZE;
@@ -371,6 +372,7 @@ pub(super) static MATERIALS: &[u8] = &[
   SB, 7, 0, S(4.0), B(0.5), SHADE, 7,  // dark seam floor, not the bevel
   SB, 7, 3, S(0.75), B(-0.3125), TO, 7, 1, G(0.22), GLOSS, 7,  // roughness: paint .60, grime .85, steel .22
   METAL, 1,
+  RELIEF, 6, 12,
   NORMAL, 6, 20, END,
 
   // 2 dark metal: ribs, frames, fixtures; plates with rivets along the seams
@@ -478,6 +480,85 @@ impl Materials {
                 (255.0 * h[i]) as u8,
                 255,
             ];
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Consume exactly one program. Never rely on the runtime's zero padding
+    // or register masking when checking authored data.
+    fn scan(mut bytes: &[u8], wall: bool) -> Option<&[u8]> {
+        loop {
+            let (&op, rest) = bytes.split_first()?;
+            let n = *PARAM_COUNT.get(op as usize)? as usize;
+            let (a, tail) = rest.split_at_checked(n)?;
+            let registers = match op {
+                END => return Some(tail),
+                MIX => 4,
+                ADD | MUL => 3,
+                SB | PAINT | TO => 2,
+                NOISE if a[1] > 0 && (1..=30).contains(&a[2])
+                    && (a[1] as i64) << a[2] <= i32::MAX as i64 => 1,
+                CELLS if a[1] > 0 && a[2] <= 2 => 1,
+                BRICK if a[1] > 0 && a[2] > 0 && a[6] <= 1 => 1,
+                STRIPE if a[1] != 0 || a[2] != 0 => 1,
+                DOTS if a[1] > 0 => 1,
+                RELIEF if wall && (7..=54).contains(&a[1])
+                    && tail.starts_with(&[NORMAL, a[0]]) => 1,
+                COLOR | SHADE | GLOSS | EMIT | NORMAL | METAL => 1,
+                _ => return None,
+            };
+            if a[..registers].iter().any(|&r| r >= 8) {
+                return None;
+            }
+            bytes = tail;
+        }
+    }
+
+    #[test]
+    fn material_programs() {
+        let mut bytes = MATERIALS;
+        for layer in [0, 1, 2, 3, 4, 5, 7] {
+            let rest = scan(bytes, layer == 1).unwrap();
+            if layer == 1 {
+                assert!(bytes[..bytes.len() - rest.len()].ends_with(&[RELIEF, 6, 12, NORMAL, 6, 20, END]));
+            }
+            bytes = rest;
+        }
+        assert!(bytes.is_empty());
+    }
+
+    #[test]
+    fn moved_border() {
+        let variant = [RELIEF, 6, 16, NORMAL, 6, 20, END];
+        assert_eq!(scan(&variant, true), Some(&[][..]));
+        assert!(scan(&variant, false).is_none());
+        for len in 0..variant.len() {
+            assert!(scan(&variant[..len], true).is_none());
+        }
+        for (x, rise, tone) in [(16., 0.65 - 0.25, 1. - 0.7 + 0.92), (144., 0.36, 1.)] {
+            let mut height = 0.;
+            let mut colour = [1.; 3];
+            relief(1, variant[2] as f32, x, 16., &mut height, &mut colour);
+            assert_eq!(height, rise);
+            assert_eq!(colour, [tone; 3]);
+        }
+    }
+
+    #[test]
+    fn invalid_operands() {
+        for bytes in [
+            &[255, END][..],
+            &[ADD, 0, 1, 8, END],
+            &[BRICK, 0, 0, 1, 0, 0, 0, 0, END],
+            &[NOISE, 0, 1, 255, 0, END],
+            &[RELIEF, 6, 55, NORMAL, 6, 20, END],
+            &[RELIEF, 6, 12, NORMAL, 5, 20, END],
+        ] {
+            assert!(scan(bytes, true).is_none());
         }
     }
 }

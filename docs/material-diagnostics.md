@@ -79,3 +79,39 @@ metal, pipe, panel light, cargo, hazard and light strip. Each PNG uses opaque
   `-(opcode strength / 8) * side / 256` before normalizing with Z = 1.
 - The shared 256² detail PNG preserves RGB from pointer 5. Subtract 0.5 from
   normalized RG for slopes and from B for the height variation used in shading.
+
+## Wall relief comparison (issue #91)
+
+![Close and oblique wall details before and after the relief change](wall-relief.webp)
+
+Rows from top to bottom show d4759e0 and the revised program at 512²,
+then the same pair at 1024². Column pairs show chipped seams and braces,
+ribs, then vents. The sheet is reduced for display. Compare the original
+1280 × 720 PNGs before resizing. All six views matched byte for byte
+between revisions at each resolution in Chromium 156.0.8078.79 on
+SwiftShader. The seams stay aligned and the rib pitch stays at 12.5 cm
+(32 texels at 512², 64 at 1024²).
+A five-frame pan from the oblique rib view, adding 0.002 radians of yaw
+per frame, also matched at both resolutions. This rules out a change in
+mip shimmer along that path. It does not measure other GPUs or angles.
+
+To reproduce the extra views, use these camera tuples in the diagnostics
+runner with the wall crop and set the distinct-view count to the number
+of cameras. Angles are in radians.
+
+| View | X | Z | Yaw | Pitch |
+|---|---:|---:|---:|---:|
+| Seam | 5.5 | 2 | π/2 | 0 |
+| Brace | 5.5 | 2 | 0.85 | 0 |
+| Ribs | 5.2 | 2.5 | π/2 | 0 |
+| Ribs oblique | 5.2 | 3.5 | 0.68 | 0 |
+| Vent | 5.15 | 4.5 | π/2 | 0.85 |
+| Vent oblique | 5.2 | 5.5 | 0.68 | 0.68 |
+
+For each resolution, compare all ten layers of albedo/gloss, normal
+XY/metalness/emission and diagnostic f32 height, plus the shared detail
+tile. To include lighting inputs, expose the address of Materials.mean
+in a temporary diagnostic build and compare 10 × 6 little-endian f32
+values after init. All bytes matched, including the unused layer.
+The lighting pass receives identical diffuse and emission means.
+See [ADR-0021](adr/0021-wall-relief.md) for the recipe and byte costs.
