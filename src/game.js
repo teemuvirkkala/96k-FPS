@@ -5,7 +5,8 @@ const c = document.querySelector('canvas');
 const hud = document.getElementById('h');
 // The page's size as fetched, linked to the unchanged file. Saving the page
 // from the browser re-encodes the payload as text, so a saved copy is bigger.
-document.getElementById('d').textContent = Z.toLocaleString('en') + ' bytes \u2193';
+const bytes = Z.toLocaleString('en');
+document.getElementById('d').textContent = bytes + ' bytes \u2193';
 onerror = onunhandledrejection = (ev) => hud.textContent = ev.reason || ev.message || ev;
 // Laptops with two GPUs may otherwise give the page the slower one. The scene
 // is drawn into its own multisampled target, so the canvas needs neither.
@@ -264,7 +265,42 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     dirty = true;
   };
   onblur = reset;
-  document.onpointerlockchange = () => { if (!document.pointerLockElement) reset(); };
+  const pause = document.createElement('button'), menu = document.createElement('dialog');
+  const buttonStyle = 'background:#10242d;color:#8ff;border:1px solid;padding:12px 18px;font:bold 15px monospace';
+  pause.style.cssText = buttonStyle + ';position:fixed;right:8px;top:34px';
+  pause.textContent = 'Pause';
+  menu.style.cssText = 'background:#081820;color:white;border:1px solid #8ff;box-shadow:0 0 0 100vmax #0009;max-width:min(42ch,80vw);font:15px/1.5 monospace';
+  menu.innerHTML = `<b style="color:#8ff">96K-FPS / PAUSED</b>
+    <h2 style="margin:6px 0">About</h2><strong style="color:#ffae36">${bytes} of 98,304 bytes</strong>
+    <p>We count every byte in the final HTML file, up to 96 KiB. That includes the HTML, loader and compressed JavaScript, shaders and WebAssembly.</p>
+    <button style="${buttonStyle}">Resume</button>`;
+  document.body.append(pause, menu);
+  let relock = false;
+  const showMenu = () => {
+    if (menu.open) return;
+    reset();
+    for (const key in keys) keys[key] = 0;
+    for (const id in touches) delete touches[id];
+    lookX = lookY = last = frames = worst = gpu = gpuFrames = 0;
+    if (document.pointerLockElement) document.exitPointerLock();
+    menu.showModal();
+  };
+  pause.onclick = showMenu;
+  // Escape releases pointer lock before the page receives a key event.
+  document.onpointerlockchange = () => {
+    if (document.pointerLockElement == c) relock = true;
+    else showMenu();
+  };
+  const resume = () => {
+    menu.close();
+    pause.blur();
+    if (relock) {
+      relock = false;
+      c.requestPointerLock()?.catch(() => {}); // Click the view again if the browser blocks immediate relock.
+    }
+  };
+  menu.querySelector('button').onclick = resume;
+  menu.oncancel = resume;
   c.oncontextmenu = ev => ev.preventDefault();
   c.onmousedown = ev => {
     if (document.pointerLockElement == c && (ev.button == 0 || ev.button == 2)) press(ev.button == 2);
@@ -299,6 +335,12 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   }
   let prompt = 0;
   onkeydown = (ev) => {
+    if (ev.code == 'KeyP' || ev.code == 'Escape') {
+      ev.preventDefault();
+      if (!ev.repeat) menu.open ? resume() : showMenu();
+      return;
+    }
+    if (menu.open) return;
     keys[ev.code] = 1;
     if (ev.code == 'KeyE' && !ev.repeat) e.interact();
   };
@@ -332,6 +374,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const k = (a, b) => keys[a] || keys[b] ? 1 : 0;
   const loop = (now) => {
     requestAnimationFrame(loop);
+    if (menu.open) return;
     const dt = last ? (now - last) / 1000 : 0;
     if (!last) second = now;
     last = now;
