@@ -23,7 +23,7 @@ pub(super) const BAY_END: f32 = -21.;
 include!(concat!(env!("OUT_DIR"), "/rooms.rs"));
 
 // Maximum with all targets intact, excluding the prefab batch. Checked in recipe tests.
-pub(super) const OTHER_VERTICES: usize = 10860;
+pub(super) const OTHER_VERTICES: usize = 11400;
 
 pub(super) const LIGHT: usize = DESTROY.len();
 pub(super) const LIFT: usize = LIGHT + 5;
@@ -106,18 +106,16 @@ impl State {
                 2,
                 SOLID | REST | BV2,
             );
-            self.cuboid(
-                -RW,
-                0.,
-                z - 0.3,
-                -FW + 0.4,
-                1.2,
-                z + 0.3,
-                2,
-                -1,
-                2,
-                SOLID | REST | BV2,
-            );
+            // Leave a 44 cm square passage around the 36 cm return.
+            // Movement and contact shading still use the full buttress footprint.
+            let edge = -FW + 0.4;
+            let (lo, hi) = (z - 0.3, z + 0.3);
+            self.cuboid(-RW, 0., lo, edge, 0.33, hi, 2, -1, 2, SOLID | BV2);
+            self.cuboid(-RW, 0.77, lo, edge, 1.2, hi, 2, 2, 2, BV2);
+            for (x, end) in [(-RW, -5.42), (-4.98, edge)] {
+                self.cuboid(x, 0.33, lo, end, 0.77, hi, 2, -1, -1, BV2);
+            }
+            self.collision.foot(-RW, 0., lo, edge, 1.2, hi);
             self.collision
                 .foot(RW - 0.35, 1.2, z - 0.3, RW, 1.2, z + 0.3); // the rib, on the buttress
             self.collision
@@ -225,15 +223,14 @@ impl State {
             }
         }
         self.wall_prefabs();
-        // Clear the ribs (inner face at 5.65 m) and route the low return
-        // above the buttresses and service panels on the same rack.
+        // Five rack pipes clear the ribs. The return passes through the buttresses.
         let pipes = [
             [5.35, 2.95, 0.2],
             [5.35, 2.45, 0.12],
             [5.35, 3.5, 0.14],
             [-5.35, 2.8, 0.16],
             [-5.35, 3.3, 0.16],
-            [-5.35, 2.32, 0.18],
+            [-5.2, 0.55, 0.18],
         ];
         for p in pipes {
             self.mesh.np = 0;
