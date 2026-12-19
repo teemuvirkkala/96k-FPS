@@ -283,7 +283,14 @@ fn trace(f: &[f32], power: f32, start: f32, end: f32) -> i32 {
     }
     for (id, &(start, end)) in s.mesh.cargo.iter().enumerate() {
         if start <= hit && hit < end {
-            s.door.destroy_cargo(DESTROY[id]);
+            // Preserve the removed triangles just beyond the rebuilt mesh for
+            // the dissolve pass. Each stack is emitted together, bottom first.
+            let mask = DESTROY[id];
+            let last = (mask.ilog2()) as usize;
+            let stop = s.mesh.cargo[last].1;
+            let tail = s.mesh.nv - (stop - start);
+            s.mesh.verts.copy_within(start..stop, tail);
+            s.door.destroy_cargo(mask);
             s.rebuild();
             s.frame.values[WORLD_CHANGES] =
                 (s.frame.values[WORLD_CHANGES] as u32 | WORLD_REBUILT as u32) as f32;

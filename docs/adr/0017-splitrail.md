@@ -22,3 +22,9 @@ another context and texture but lets idle frames reuse the last drawing.
 
 Rust handles charge timing, ammo and cooldown. Losing focus cancels input
 without refilling the rifle.
+
+## Cargo vaporization in 0.7.1-alpha
+
+Keep the removed triangles after the rebuilt mesh in the same vertex buffer.
+Draw that range separately for the dissolve so collision, contacts and shadows
+still clear on impact. Reuse the depth-tested bolt sprites for rising steam.
