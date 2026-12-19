@@ -14,7 +14,6 @@ import {execFileSync} from 'node:child_process';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {deflateRawSync, constants} from 'node:zlib';
-import {instrument} from './instrument.mjs';
 import {transformSync} from 'esbuild';
 import {readLayout} from './layout.mjs';
 
@@ -66,7 +65,7 @@ const glsl = (f) => {
 
 // 3. JS with the shaders inlined, minified into one function body.
 const game = readFileSync(at('src/game.js'), 'utf8');
-const js = transformSync(diagnostics ? instrument(game) : game, {
+const js = transformSync(game, {
   minify: !debug,
   format: 'iife',
   target: 'es2022',
@@ -74,6 +73,7 @@ const js = transformSync(diagnostics ? instrument(game) : game, {
     VS: JSON.stringify(glsl('room.vert')), FS: JSON.stringify(glsl('room.frag')),
     SV: JSON.stringify(glsl('shadow.vert')), SF: JSON.stringify(glsl('shadow.frag')),
     PV: JSON.stringify(glsl('post.vert')), PF: JSON.stringify(glsl('post.frag')),
+    DIAGNOSTICS: JSON.stringify(diagnostics),
     ...Object.fromEntries(Object.entries(layout).map(([name, value]) => [name, String(value)])),
   },
 }).code.trim();

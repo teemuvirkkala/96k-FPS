@@ -54,8 +54,8 @@ test('generated mesh uses complete nine-float vertices and hits end at frame slo
   assert.equal(f.length - 1, 64);
 });
 
-test('material capture hooks stay out of the packed game', () => {
-  assert.doesNotMatch(raw.subarray(3, 3 + jsLength).toString(), /capture\./);
+test('diagnostic hooks and diagnostic wasm exports stay out of the packed game', () => {
+  assert.doesNotMatch(js, /\bcapture\b|DIAGNOSTICS/);
   assert.equal(load().texture_size, undefined);
 });
 

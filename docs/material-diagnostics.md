@@ -11,6 +11,10 @@ Run **`npm run diagnostics`** from the repository root. This builds its own page
 It leaves the production page and the desktop and Pixel 7 walks (`npm run shot`)
 alone. A full pass can take several minutes on a software renderer.
 
+The build injects a compile-time `DIAGNOSTICS` flag into the shared renderer. The
+diagnostic build keeps the capture hooks and lets `capture.draw` request fixed-camera
+frames; the production build removes those hooks and schedules its animation loop itself.
+
 ## Reading the results
 
 Use only a completed run with a fresh `manifest.json`. It records the Git revision
