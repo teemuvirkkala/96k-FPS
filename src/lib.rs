@@ -543,8 +543,8 @@ static MATERIALS: &[u8] = &[
   SB, 6, 0, S(0.0), B(0.85), METAL, 6,
   NORMAL, 5, 26, END,
 
-  // 3 pipe: steel with a joint every metre; v runs round from the top
-  STRIPE, 0, 2, 0,
+  // 3 pipe: steel with a joint every 2 m; v runs round from the top
+  STRIPE, 0, 1, 0,
   SB, 1, 0, S(-12.0), B(1.0),               // r1 joints
   NOISE, 2, 16, 4, 91,
   COLOR, 2, 112, 116, 120, 150, 154, 158,

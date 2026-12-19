@@ -7,6 +7,7 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 - Add three short clamp collars to selected positive-X pipe supports and paired bolt heads
   on their mounting faces. The collars use the pipe's ten-segment profile and existing steel
   material; the player collision bounds are unchanged.
+- Space the circumferential pipe joints at 2 m intervals instead of 1 m.
 - 11,382 vertices (+756 from 10,626; +7,152 from the 4,230-vertex 0.3.13 baseline), leaving
   21,386 slots in the 32,768-vertex buffer. The page is 16,252 bytes (+318) of the 98,304-byte
   budget; its packed JS and wasm payload is 15,488 bytes.

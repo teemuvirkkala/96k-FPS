@@ -39,6 +39,7 @@ now and then the deck has a patch of fresh oil. Wall panel seams are narrow mach
 panels and cargo corrugation to bare steel, with a little rust on dirty cargo. A shared 256 x 256 detail texture adds grain, scratches and
 pitting to non-emissive materials. A second sample adds larger scores, stretched along
 pipes and softer on deck plates ([ADR-0014](docs/adr/0014-material-detail.md)).
+Pipe joints repeat every 2 m along the pipe.
 Both samples use trilinear filtering. The arrays add 8x anisotropic filtering
 ([ADR-0013](docs/adr/0013-texture-filtering.md)). The canvas uses up to 2 device pixels per CSS pixel.
 On the deck and walls the shader shuffles and mirrors whole
