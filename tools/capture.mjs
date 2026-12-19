@@ -80,7 +80,7 @@ export function install({mode, side, scale, exportMaps, sampling, layout}) {
         if (mode == 'unlit') change('o=vec4(c,1);', 'o=vec4(a.rgb,1);');
         if (mode == 'roughness') change('o=vec4(c,1);', 'o=vec4(vec3(1.-a.a*.92),1);');
         if (mode == 'fine-only' || mode == 'large-fine-only') change('micro.xy+=mid*', 'micro.xy+=0.*mid*');
-        if (mode == 'no-detail') change('if(M==4.||M==7.)micro=vec3(0);', 'micro=vec3(0);');
+        if (mode == 'no-detail') change('if(M==4.||M>=7.)micro=vec3(0);', 'micro=vec3(0);');
         const bias = sampling.bias;
         if (bias) {
           for (const t of ['A', 'B']) change('texture(' + t + ',Q)', 'texture(' + t + ',Q,' + bias + ')');
