@@ -2,6 +2,10 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.6.1-alpha
+
+- Clear movement, camera input and weapon controls when the game loses focus.
+
 ## 0.6.0-alpha
 
 - Add a pause menu with an About section explaining the 96 KiB limit.

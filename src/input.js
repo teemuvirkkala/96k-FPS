@@ -30,7 +30,14 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
       dirty = true;
     }
   };
+  // A blur can swallow both key releases and pointer cancellation.
+  const fingers = {};
   const reset = () => {
+    for (const key in keys) keys[key] = 0;
+    for (const id in touches) delete touches[id];
+    lookX = lookY = 0;
+    fingers[false] = fingers[true] = null;
+    next = power = until = 0;
     firing = false;
     start = pending = null;
     dirty = true;
@@ -50,9 +57,6 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   const showMenu = () => {
     if (menu.open) return;
     reset();
-    for (const key in keys) keys[key] = 0;
-    for (const id in touches) delete touches[id];
-    lookX = lookY = 0;
     resetStats();
     if (document.pointerLockElement) document.exitPointerLock();
     menu.showModal();
@@ -89,17 +93,16 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
       button.style.color = alt ? hot : cyan;
       button.style.userSelect = 'none';
       button.textContent = alt ? 'Charge' : 'Fire';
-      let finger = null;
       button.oncontextmenu = ev => ev.preventDefault();
       button.onpointerdown = ev => {
-        if (finger != null || ev.button) return;
+        if (fingers[alt] != null || ev.button) return;
         ev.preventDefault();
-        button.setPointerCapture(finger = ev.pointerId);
+        button.setPointerCapture(fingers[alt] = ev.pointerId);
         press(alt);
       };
       button.onpointerup = button.onpointercancel = button.onlostpointercapture = ev => {
-        if (finger != ev.pointerId) return;
-        finger = null;
+        if (fingers[alt] != ev.pointerId) return;
+        fingers[alt] = null;
         release(alt, ev.type != 'pointerup');
       };
       document.body.append(button);

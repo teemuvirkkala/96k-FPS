@@ -189,6 +189,8 @@ materials that show wear, and from light that bounces. Done in 0.3.0-alpha:
 
 Press Esc or P or tap Pause to freeze the game. About shows how the page size
 is counted against the 96 KiB budget. Resume returns to play.
+Pausing or losing focus clears held controls and cancels pending shots.
+Press or touch again to move or fire.
 
 In 0.5.0-alpha the player carries a pulse rifle. Left click or tap Fire for one
 pulse, or hold to repeat every 160 ms. Holding the right mouse button or Charge
