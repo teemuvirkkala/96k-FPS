@@ -5,7 +5,7 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.3.18-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
+**Version 0.3.21-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
 floor costs before any content is planned.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
@@ -18,10 +18,10 @@ floor costs before any content is planned.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 764 | 764 |
-| JS + shaders | 10,818 | 4,878 |
-| wasm | 15,652 | 8,409 |
-| Payload (JS + wasm together) | 26,473 | 14,091 |
-| **dist/index.html** | | **14,855 (15.1% of the budget)** |
+| JS + shaders | 11,132 | 5,035 |
+| wasm | 17,313 | 9,275 |
+| Payload (JS + wasm together) | 28,448 | 15,170 |
+| **dist/index.html** | | **15,934 (16.2% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -30,10 +30,10 @@ gives a bigger copy that does not run: the browser rewrites the page and stores 
 payload as text, which turns many of its bytes into two or three
 ([ADR-0003](docs/adr/0003-self-reading-page.md)).
 
-What Phase 0 generates: ten 512 x 512 texture layers (deck plates, wall panels, riveted dark
-metal, pipe steel, light panels, cargo containers, hazard stripes, light strips), each with
-colour, gloss, metalness, a normal map and emission. All eight material programs together are
-923 bytes before compression. Gloss is set from perceptual roughness and varies with wear,
+What Phase 0 generates: nine 512 x 512 texture layers (deck plates, three wall panel layouts,
+riveted dark metal, pipe steel, light panels, cargo containers, light strips), each with
+colour, gloss, metalness, a normal map and emission. All seven material programs together are
+862 bytes before compression. Gloss is set from perceptual roughness and varies with wear,
 dust and oil: worn deck paint and polished steel are smoother, grime and dust are matte, and
 now and then the deck has a patch of fresh oil. Wall panel seams are narrow machined grooves with a dark floor between two lit bevels, and grime keeps close to them. Paint chips off the raised edges of wall
 panels and cargo corrugation to bare steel, with a little rust on dirty cargo. A shared 256 x 256 detail texture adds grain, scratches and
@@ -43,8 +43,8 @@ Both samples use trilinear filtering. The arrays add 8x anisotropic filtering
 ([ADR-0013](docs/adr/0013-texture-filtering.md)). The canvas uses up to 2 device pixels per CSS pixel.
 On the deck and walls the shader shuffles and mirrors whole
 1 m panels. Straight side walls also use pairs of ribbed and access-hatch panels (1 × 2 m) and X-braced 2 × 2 m plates
-([ADR-0009](docs/adr/0009-panel-shuffle.md)). The corridor is 4,878 vertices: a vaulted cross-section swept along
-its length, with ribs, pipes, framed vents, hanging lights, doors and cargo; crates and buttresses have
+([ADR-0009](docs/adr/0009-panel-shuffle.md)). The corridor is 10,626 vertices: a vaulted cross-section swept along
+its length, with ribs, pipes, framed vents, hanging lights, ladder cable trays above them, doors and cargo; crates and buttresses have
 chamfered vertical edges. Four lights cast real-time
 shadows in cool white from a shared colour palette, and bounce light is baked into a grid of probes at load
 ([ADR-0008](docs/adr/0008-baked-bounce-light.md)). Where crates, buttresses, ribs and walls

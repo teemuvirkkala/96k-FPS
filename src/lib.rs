@@ -567,7 +567,7 @@ static MATERIALS: &[u8] = &[
   EMIT, 0, SB, 1, 0, S(0.0), B(0.5), GLOSS, 1,
   NORMAL, 0, 12, END,
 
-  // 5 cargo container: corrugated orange panel in a metal frame
+  // 5 cargo container: corrugated panel in weathered, muted orange in a metal frame
   BRICK, 0, 1, 1, 26, 2, 0, 0,         // r0 inside of the frame
   STRIPE, 1, 10, 0,                     // r1 corrugation
   NOISE, 2, 8, 5, 101,                  // r2 wear
@@ -579,7 +579,7 @@ static MATERIALS: &[u8] = &[
   NOISE, 7, 16, 4, 102, SB, 7, 7, S(4.0), B(-1.875), ADD, 6, 6, 7,
   SB, 6, 6, S(2.0), B(-2.75), SB, 6, 6, S(4.0), B(-1.5),  // r6 chips
   SB, 7, 2, S(6.0), B(-3.25), MUL, 7, 7, 6,  // r7 rust
-  COLOR, 2, 160, 70, 22, 196, 96, 30,
+  COLOR, 2, 118, 74, 46, 146, 96, 62,
   PAINT, 2, 3, 60, 62, 66, 84, 86, 90,
   SB, 5, 2, S(-1.2), B(1.5), SHADE, 5,
   PAINT, 2, 6, 100, 104, 110, 150, 154, 160,
@@ -587,18 +587,6 @@ static MATERIALS: &[u8] = &[
   SB, 5, 3, S(0.3), B(0.3), TO, 5, 6, G(0.22), TO, 5, 7, G(0.95), GLOSS, 5,
   ADD, 3, 3, 6, SB, 7, 7, S(-1.0), B(1.0), MUL, 3, 3, 7, METAL, 3,
   NORMAL, 4, 30, END,
-
-  // 6 hazard stripes: yellow and black paint, worn through in places
-  STRIPE, 0, 4, 1,                      // diagonal on the 0.5 m floor edge
-  SB, 1, 0, S(8.0), B(-4.0),                // r1 stripes
-  NOISE, 2, 8, 5, 111,
-  SB, 3, 2, S(6.0), B(-3.7),              // r3 worn patches
-  COLOR, 1, 22, 22, 22, 210, 165, 20,
-  PAINT, 2, 3, 110, 112, 116, 130, 132, 136,
-  NOISE, 4, 32, 3, 112, SB, 5, 4, S(0.5), B(0.6), SHADE, 5,
-  SB, 5, 3, S(0.375), B(0.4375), GLOSS, 5,  // roughness: paint .60, bare steel .25
-  METAL, 3,
-  NORMAL, 3, 8, END,
 
   // 7 light strip: LED segments in a dark housing, across the whole v range
   STRIPE, 0, 0, 1,                      // r0 0 at the edges, 1 in the middle
@@ -661,7 +649,8 @@ pub extern "C" fn init() -> i32 {
     // SAFETY: single-threaded, non-reentrant wasm instance.
     let s = unsafe { &mut *(&raw mut STATE) };
     let mut p = 0;
-    for m in 0..8 {
+    // Layer 6 (hazard stripes until 0.3.20-alpha) stays empty.
+    for m in [0, 1, 2, 3, 4, 5, 7] {
         if m == 1 {
             // Reuse the wall program for two tall plates and one full plate.
             run(s, 8, p);
@@ -1081,6 +1070,35 @@ impl State {
                 0,
             );
         }
+        for c in [-3., 3.] {
+            // Ladder cable trays above each row of lights: two side rails,
+            // rungs every 30 cm, three cables, and trapezes every 4 m that
+            // share the fixtures' hangers or hang from the vault and ribs.
+            for s in [-1., 1.] {
+                let r = c + s * 0.4;
+                self.cuboid(mn(r, r + s * 0.03), 4.95, -11.85, mx(r, r + s * 0.03), 5.07, 11.85, 3, 3, 3, 0);
+            }
+            for i in 0..79 {
+                let z = i as f32 * 0.3 - 11.7;
+                self.cuboid(c - 0.4, 4.95, z - 0.015, c + 0.4, 4.98, z + 0.015, 3, 3, -1, 0);
+            }
+            for i in 0..3 {
+                let r = 0.022 + 0.008 * i as f32;
+                self.np = 0;
+                self.arc(c - 0.2 + 0.17 * i as f32, 4.98 + r, r, r, PI / 2., PI * 2.5, 6, 2, -1.);
+                self.sweep(-11.85, 11.85, 0.);
+            }
+            for i in 0..5 {
+                let z = i as f32 * 4. - 8.;
+                self.cuboid(c - 0.6, 4.9, z - 0.03, c + 0.6, 4.95, z + 0.03, 2, 2, 2, 0);
+                if i & 1 == 0 {
+                    for s in [-1., 1.] {
+                        let r = c + s * 0.57;
+                        self.cuboid(r - 0.012, 4.95, z - 0.012, r + 0.012, 6.3, z + 0.012, 2, -1, -1, 0);
+                    }
+                }
+            }
+        }
         // Above the strip and outside the walkable deck. No floor contacts.
         self.service_panel(1., 4., 5);
         self.service_panel(-1., -4., 3);
@@ -1114,9 +1132,9 @@ impl State {
                 1.9,
                 4.1,
                 mx(a, e * (RZ - 0.15)),
-                6,
+                2,
                 -1,
-                6,
+                2,
                 REST,
             );
             self.cuboid(
@@ -1152,9 +1170,7 @@ impl State {
 
         // The corridor shell, counter-clockwise seen from +z, so normals point in.
         self.np = 0;
-        self.line(-FW, 0., -FW + 0.5, 0., 6);
-        self.line(-FW + 0.5, 0., FW - 0.5, 0., 0);
-        self.line(FW - 0.5, 0., FW, 0., 6);
+        self.line(-FW, 0., FW, 0., 0);
         self.line(FW, 0., RW, 1., 2);
         self.line(RW, 1., RW, 1.12, 7);
         self.upper(1, 1);

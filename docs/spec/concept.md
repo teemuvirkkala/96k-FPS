@@ -136,14 +136,15 @@ of nominal power. The bake uses these steady levels. When the last tube cuts
 out, its diffuser and direct light go dark together.
 
 The setting is **sci-fi**: a station or ship interior of painted panels, deck plates, ribs,
-pipes, hazard paint and light strips. Realism comes from shapes that are not boxes, from
+pipes and light strips. Realism comes from shapes that are not boxes, from
 materials that show wear, and from light that bounces. Done in 0.3.0-alpha:
 
 - **Sweeps:** a cross-section swept along z gives the vaulted corridor, its ribs and the pipes
   (`sweep()` in `src/lib.rs`). Textures run a whole number of tiles across each strip of the
   cross-section, so panel seams meet the edges.
 - **Sci-fi materials:** deck plates with a tread, wall panels with vents, riveted dark metal,
-  pipes, cargo containers, hazard stripes and light strips. Two operators were added for them:
+  pipes, cargo containers and light strips (hazard stripes on the deck edges and door frames
+  until 0.3.20-alpha, when the deck plates were run to the walls). Two operators were added for them:
   `STRIPE` (parallel lines) and `DOTS` (a regular grid).
 - **Bounce light** (Lighting, item 3).
 
@@ -225,13 +226,24 @@ sit between the frame and a recessed plate. These cuboids cast shadows and use t
 usual 2 m texture scale. They sit above the strip, outside the deck, so they add
 no collision rectangles or floor contacts.
 
+In 0.3.19-alpha a ladder cable tray runs above each row of lights at x = ±3 m, from end
+wall to end wall, bringing the corridor to 10,626 vertices. Each is 80 cm wide between
+3 × 12 cm pipe-steel rails at 4.95 m, 45 cm above the fixtures and clear of the ribs.
+79 rungs at a 30 cm pitch (no top faces, which are never seen) carry three dark cables
+of 2.2 to 3.8 cm radius. Trapezes every 4 m sit on the fixtures' hangers at z = ±4 m and
+on their own rods elsewhere. The fixtures light only what is below them, so the trays
+take bounce light alone and read as dark ladders against the vault. They add no
+collision rectangles or contacts. The rungs are most of the vertices: a 60 cm pitch
+would halve them if vertex count matters on phones.
+
 Since 0.3.7-alpha light colours come from a small palette in `src/lib.rs` (`LRGB`, linear
 RGB) that the lights, the bounce bake and the panel glow share through one lookup. All four
 fixtures are cool white (#D6E8FF). The palette also holds warm service white (#FFD6A3),
 warning amber (#FF8A24), machinery cyan (#42DAD2) and emergency red (#FF3020) for later
 lights; changing a fixture's entry in `tint` recolours its pool, highlights, bounce light and
 glow together. The palette aims at about 70% neutral materials, 20% tint from the environment
-and 10% saturated accents by visible area. The glow is tinted by the colour squared so tone
+and 10% saturated accents by visible area. Since 0.3.21-alpha the cargo is a weathered, muted orange rather than
+safety orange, so it reads as a quiet warm accent instead of the brightest colour in view. The glow is tinted by the colour squared so tone
 mapping keeps saturated colours such as amber from washing out to pale yellow. The panel
 diffuser texture is neutral white.
 

@@ -2,6 +2,27 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.21-alpha
+
+- Repaint the cargo crates in a weathered, muted orange (#764A2E to #92603E, was #A04616 to
+  #C4601E), so they stay a small warm accent in the cool corridor.
+- 15,934 bytes of the 98,304-byte budget (unchanged).
+
+## 0.3.20-alpha
+
+- Remove the yellow and black hazard stripes. The deck plates now run to the base of
+  each wall in whole 2 m tiles, door frames are dark metal, and the hazard texture is no
+  longer generated (texture layer 6 stays empty).
+- 15,934 bytes of the 98,304-byte budget (-44).
+
+## 0.3.19-alpha
+
+- Add a ladder cable tray above each row of lights, the length of the corridor: two
+  steel side rails, rungs every 30 cm, three cables and trapeze supports every 4 m that
+  share the fixtures' hangers or hang from the vault and ribs (+5,748 vertices).
+- 15,978 bytes of the 98,304-byte budget (+319 vs 15,659 on `main`, which already
+  included the wall plates and profiles merged after 0.3.18-alpha).
+
 ## 0.3.18-alpha
 
 - Add two recessed service panels with stepped frames and three or five steel fins
