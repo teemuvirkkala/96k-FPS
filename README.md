@@ -26,6 +26,34 @@ destroy the box and any box resting on it.
 | Payload (JS + wasm together) | 37,380 | 19,509 |
 | **dist/index.html** | | **20,272 (20.6% of the budget)** |
 
+For the first comparison, save the base revision's packed page outside `dist/` because it
+does not have a JSON report yet. Keep Node, rustup, npm dependencies and build options the
+same for both builds:
+
+```sh
+npm run build
+cp dist/index.html /tmp/96k-base.html
+git switch <candidate-revision>
+npm run build
+npm run compare-size -- /tmp/96k-base.html
+```
+
+After that, save a JSON report outside `dist/` while on a revision with this reporting
+option, then switch to the next revision and compare:
+
+```sh
+node tools/build.mjs --report /tmp/96k-base-size.json
+git switch <next-revision>
+npm run build
+npm run compare-size -- /tmp/96k-base-size.json
+```
+
+The comparison reports the final `index.html` byte delta and, for JSON reports, raw and
+packed component deltas. Component measurements are diagnostic and do not add up to the
+page size: JavaScript and Wasm compress together in the final payload. Reports are JSON
+files outside the shipped page; `dist/index.html` remains the only game page. A missing or
+invalid baseline makes the comparison command fail with a diagnostic.
+
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
 number. Saving the page with the browser's *Save page as* in "complete" or "single file" form
@@ -76,6 +104,7 @@ the Rust version and `wasm32-unknown-unknown` target pinned in `rust-toolchain.t
 ```sh
 npm install
 npm run build   # writes dist/index.html
+npm run compare-size -- /path/to/base-size.json  # compare current build with a saved report or .html
 npm test        # builds, then checks size, unpacking, determinism and collision
 npm run serve   # serves dist/ on port 8000
 npm run shot    # screenshots in headless Chromium (desktop + Pixel 7); needs Playwright
