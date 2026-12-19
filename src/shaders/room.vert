@@ -11,6 +11,6 @@ out vec2 U;
 flat out float M;
 void main() {
   P = p; N = n; U = u; M = m;
-  if (m == 6.) { P.y += H; M = 2.; }
+  if (m == 6.) P.y += H;
   gl_Position = V * vec4(P, 1);
 }

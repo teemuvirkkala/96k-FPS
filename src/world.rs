@@ -25,6 +25,11 @@ pub(super) const DESTROY: [u32; 7] = [
     0b11, 1 << 1, 1 << 2, 1 << 3, (1 << 4) | (1 << 5), 1 << 5, 1 << 6,
 ];
 
+pub(super) const LIGHT: usize = DESTROY.len();
+pub(super) const LIFT: usize = LIGHT + 5;
+pub(super) const SEALED: usize = LIFT + 1;
+pub(super) const TARGETS: usize = SEALED + 1;
+
 impl State {
     // Draw objects first so depth testing skips hidden shell fragments.
     pub(super) fn rebuild(&mut self) {
@@ -36,12 +41,12 @@ impl State {
         self.collision.bake_contact();
     }
 
-    fn crate_box(&mut self, id: usize, x: f32, y: f32, z: f32, X: f32, Y: f32, Z: f32, flags: i32) {
+    fn target(&mut self, id: usize, mat: i32, bottom: i32, x: f32, y: f32, z: f32, X: f32, Y: f32, Z: f32, flags: i32) {
         let start = self.mesh.nv;
-        if self.door.destroyed & (1 << id) == 0 {
-            self.cuboid(x, y, z, X, Y, Z, 5, -1, 5, flags);
+        if self.destroyed & (1 << id) == 0 {
+            self.cuboid(x, y, z, X, Y, Z, mat, bottom, mat, flags);
         }
-        self.mesh.cargo[id] = (start, self.mesh.nv);
+        self.mesh.targets[id] = (start, self.mesh.nv);
     }
 
     fn service_bay(&mut self) {
@@ -53,7 +58,7 @@ impl State {
             let (x, X) = span(1.5, 1.9);
             self.cuboid(x, 0., -12.55, X, 4.1, -11.85, 2, -1, 2, SOLID | REST);
             let (x, X) = span(1.62, 1.78);
-            self.cuboid(x, 0.4, -12.57, X, 3.3, -11.83, 7, 7, 7, FIT);
+            self.cuboid(x, 0.4, -12.57, X, 3.3, -11.83, 9, 9, 9, FIT);
             let (x, X) = span(4., 4.2);
             self.cuboid(x, 0., -21., X, 4.6, -12.4, 1, -1, -1, SOLID);
             let (x, X) = span(3.75, 4.);
@@ -64,16 +69,16 @@ impl State {
         self.cuboid(-1.9, 4.1, -12.4, 1.9, 6.3, -RZ, 1, -1, -1, 0);
         self.cuboid(-1.9, 3.7, -12.55, 1.9, 4.1, -11.85, 2, 2, -1, 0);
         // Layer 6 tags the moving slab for both vertex shaders.
-        self.cuboid(-1.5, 0., DOOR_BACK, 1.5, 3.7, DOOR_FRONT, 6, 6, 6, FIT);
+        self.target(LIFT, 6, 6, -1.5, 0., DOOR_BACK, 1.5, 3.7, DOOR_FRONT, FIT);
         self.cuboid(-4., -0.1, -21., 4., 0., -RZ, -1, -1, 0, 0);
         self.cuboid(-4., 4.6, -21., 4., 4.7, -12.4, -1, 2, -1, 0);
         self.cuboid(-4., 0., -21.2, 4., 4.6, -21., 1, -1, -1, 0);
-        self.cuboid(-0.7, 4.4, -17.35, 0.7, 4.6, -16.65, 2, 4, -1, FIT);
+        self.target(LIGHT + 4, 2, 4, -0.7, 4.4, -17.35, 0.7, 4.6, -16.65, FIT);
         self.cuboid(-2.8, 2.8, -21., 2.8, 3., -20.95, 7, 7, 7, FIT);
         let cargo = FIT | SOLID | BV;
-        self.crate_box(0, -3.3, 0., -20., -2., 1.3, -18.7, cargo);
-        self.crate_box(1, -3.2, 1.3, -19.9, -2.1, 2.4, -18.8, FIT | BV);
-        self.crate_box(2, 1.6, 0., -17., 3., 1.4, -15.6, cargo);
+        self.target(0, 5, -1, -3.3, 0., -20., -2., 1.3, -18.7, cargo);
+        self.target(1, 5, -1, -3.2, 1.3, -19.9, -2.1, 2.4, -18.8, FIT | BV);
+        self.target(2, 5, -1, 1.6, 0., -17., 3., 1.4, -15.6, cargo);
     }
 
     fn build(&mut self) {
@@ -115,7 +120,7 @@ impl State {
         for i in 0..4 {
             // light fixtures, hung from the vault
             let [x, _, z] = lpos(i);
-            self.cuboid(x - 0.7, 4.4, z - 0.35, x + 0.7, 4.5, z + 0.35, 2, 4, 2, FIT);
+            self.target(LIGHT + i, 2, 4, x - 0.7, 4.4, z - 0.35, x + 0.7, 4.5, z + 0.35, FIT);
             self.cuboid(
                 x - 0.6,
                 4.5,
@@ -216,13 +221,15 @@ impl State {
         // Above the strip and outside the walkable deck. No floor contacts.
         self.service_panel(1., 4., 5);
         self.service_panel(-1., -4., 3);
+        // Clear the ribs (inner face at 5.65 m) and route the low return
+        // above the buttresses and service panels on the same rack.
         let pipes = [
-            [5.62, 2.95, 0.2],
-            [5.66, 2.45, 0.12],
-            [5.55, 3.5, 0.14],
-            [-5.6, 2.8, 0.16],
-            [-5.58, 3.3, 0.16],
-            [-5.2, 0.55, 0.18],
+            [5.35, 2.95, 0.2],
+            [5.35, 2.45, 0.12],
+            [5.35, 3.5, 0.14],
+            [-5.35, 2.8, 0.16],
+            [-5.35, 3.3, 0.16],
+            [-5.35, 2.32, 0.18],
         ];
         for p in pipes {
             self.mesh.np = 0;
@@ -232,18 +239,18 @@ impl State {
         for i in 0..6 {
             // pipe brackets, between the ribs
             let z = i as f32 * 4. - 10.;
-            self.cuboid(5.3, 2.2, z - 0.05, RW, 3.75, z + 0.05, 2, 2, 2, 0);
+            self.cuboid(5.08, 2.2, z - 0.05, RW, 3.75, z + 0.05, 2, 2, 2, 0);
             if i & 1 == 1 {
                 // Selected supports for the large positive-X pipe. The collar
                 // sits just beyond the bracket edge, where it stays visible.
-                self.pipe_collar(5.62, 2.95, 0.2, z + 0.05, z + 0.11, 3);
-                // Paired bolt heads sit on the bracket's exposed x=5.3 face.
+                self.pipe_collar(5.35, 2.95, 0.2, z + 0.05, z + 0.11, 3);
+                // Paired bolt heads sit on the bracket's exposed x=5.08 face.
                 for y in [2.3, 3.65] {
                     self.cuboid(
-                        5.25,
+                        5.03,
                         y - 0.04,
                         z - 0.04,
-                        5.34,
+                        5.12,
                         y + 0.04,
                         z + 0.04,
                         2,
@@ -253,19 +260,22 @@ impl State {
                     );
                 }
             }
-            self.cuboid(-RW, 2.55, z - 0.05, -5.3, 3.55, z + 0.05, 2, 2, 2, 0);
-            self.cuboid(-5.35, 0., z - 0.05, -5.05, 0.4, z + 0.05, 2, -1, 2, 0);
+            self.cuboid(-RW, 2.1, z - 0.05, -5.08, 3.55, z + 0.05, 2, 2, 2, 0);
         }
         // Sealed door behind spawn.
-        self.cuboid(-1.9, 0., 11.85, 1.9, 4.1, RZ, 2, -1, 2, REST);
-        self.cuboid(-1.5, 0., 11.75, 1.5, 3.7, RZ, 2, -1, 2, FIT | REST);
-        self.cuboid(-0.7, 4.25, 11.92, 0.7, 4.4, RZ, 7, 7, 7, FIT);
+        // Leave the end wall visible through the frame after the slab dissolves.
+        for x in [-1.9, 1.5] {
+            self.cuboid(x, 0., 11.85, x + 0.4, 3.7, RZ, 2, -1, -1, REST);
+        }
+        self.cuboid(-1.9, 3.7, 11.85, 1.9, 4.1, RZ, 2, 2, 2, 0);
+        self.target(SEALED, 8, -1, -1.5, 0., 11.75, 1.5, 3.7, RZ, FIT | REST);
+        self.cuboid(-0.7, 4.25, 11.92, 0.7, 4.4, RZ, 10, 10, 10, FIT);
         self.service_bay();
         let k = FIT | SOLID | REST | BV;
-        self.crate_box(3, 2., 0., -7., 3.2, 1.2, -5.8, k); // cargo
-        self.crate_box(4, -4., 0., 6., -2.8, 1.2, 7.2, k);
-        self.crate_box(5, -3.85, 1.2, 6.15, -2.95, 2.1, 7.05, FIT | REST | BV);
-        self.crate_box(6, 3.3, 0., 8.6, 4.3, 1., 9.6, k);
+        self.target(3, 5, -1, 2., 0., -7., 3.2, 1.2, -5.8, k); // cargo
+        self.target(4, 5, -1, -4., 0., 6., -2.8, 1.2, 7.2, k);
+        self.target(5, 5, -1, -3.85, 1.2, 6.15, -2.95, 2.1, 7.05, FIT | REST | BV);
+        self.target(6, 5, -1, 3.3, 0., 8.6, 4.3, 1., 9.6, k);
 
         // The corridor shell, counter-clockwise seen from +z, so normals point in.
         self.mesh.np = 0;

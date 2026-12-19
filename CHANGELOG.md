@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.8.0-alpha
+
+- Break ceiling lights with one Normal shot or vaporize them with one High Power shot.
+- Add two visible damage stages before the third High Power hit vaporizes a door.
+- Turn damaged door lights red and open lift lights green.
+- Route the six corridor pipes clear of ribs and buttresses on dedicated brackets.
+
 ## 0.7.3-alpha
 
 - Give Normal bolts a fixed 7.62 mm diameter and the rifle a light kick.

@@ -138,10 +138,6 @@ impl Door {
         }
         self.lift = sat(self.lift + if self.opening { dt * 1.5 } else { -dt * 1.5 });
     }
-
-    pub(super) fn destroy_cargo(&mut self, mask: u32) {
-        self.destroyed |= mask;
-    }
 }
 
 impl FrameOutput {

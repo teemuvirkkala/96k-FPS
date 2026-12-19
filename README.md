@@ -5,7 +5,11 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.7.1-alpha** adds cargo vaporization to Splitrail Overdrive. Each click launches one plasma bolt.
+**Version 0.8.0-alpha** adds destructible ceiling lights and doors. A Normal shot breaks a
+ceiling light. High Power vaporizes it in one hit and a door in three. Damaged doors
+show red lights, and the lift shows green while open.
+
+Each click launches one plasma bolt.
 The rifle holds 30 shots and cools for three seconds when empty.
 
 Aim at an orange cargo box and hold the secondary trigger for three seconds.
@@ -24,10 +28,10 @@ A glowing edge spreads from the hit, vaporizing the box and its load as a small 
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
-| JS + shaders | 42,978 | 18,754 |
-| wasm | 21,668 | 11,462 |
-| Payload (JS + wasm together) | 64,649 | 31,790 |
-| **dist/index.html** | | **32,553 (33.1% of the budget)** |
+| JS + shaders | 43,891 | 19,151 |
+| wasm | 22,201 | 11,690 |
+| Payload (JS + wasm together) | 66,095 | 32,430 |
+| **dist/index.html** | | **33,193 (33.8% of the budget)** |
 
 For the first comparison, save the base revision's packed page outside `dist/` because it
 does not have a JSON report yet. Keep Node, rustup, npm dependencies and build options the

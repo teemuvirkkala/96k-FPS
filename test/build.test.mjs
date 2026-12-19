@@ -20,7 +20,7 @@ const load = () => new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).ex
 
 // SHA-256 of the generated textures, vertices, bounce light and contact map. Content changes on purpose
 // change it: update the value with the one this test prints.
-const GOLDEN = 'f9b8b89136cdbbb2aefbec03a6b134db55c24dc33bfd9d14c3cac6e7c84ccc01';
+const GOLDEN = '7f5d561eaa954566548da000683a6c29cbd46397cbbf2165b4e1dab2b261f42d';
 
 test('the page fits in 96 KiB', () => {
   assert.ok(html.length <= BUDGET, `${html.length} bytes`);
@@ -35,13 +35,13 @@ test('shared layout constants fold into production JS without runtime metadata',
   for (const name of [
     'FRAME_LEN', 'FRAME_VIEW_START', 'FRAME_VIEW_LEN', 'FRAME_EYE_START', 'FRAME_EYE_LEN',
     'FRAME_LIGHTS_START', 'FRAME_LIGHTS_LEN', 'FRAME_ROW_STRIDE', 'DOOR_HEIGHT', 'DOOR_ACTION',
-    'HIT_X', 'HIT_Y', 'HIT_Z', 'WORLD_CHANGES', 'LIFT_MOVED', 'WORLD_REBUILT',
+    'HIT_X', 'HIT_Y', 'HIT_Z', 'DOOR_DAMAGE', 'DOOR_ORIGINS', 'WORLD_CHANGES', 'LIFT_MOVED', 'WORLD_REBUILT',
     'PTR_ALBEDO', 'PTR_NORMALS', 'PTR_VERTICES', 'PTR_FRAME',
     'PTR_PROBES', 'PTR_DETAIL', 'PTR_CONTACT', 'PTR_HEIGHT', 'VERTEX_STRIDE',
   ]) {
     assert.doesNotMatch(js, new RegExp(`\\b${name}\\b`));
   }
-  assert.match(js, /new Float32Array\([^;]+,66\)/);
+  assert.match(js, /new Float32Array\([^;]+,72\)/);
   assert.match(js, /new Float32Array\([^,]+,[^,]+,[A-Za-z_$][\w$]*\*9\)/);
 });
 
@@ -54,6 +54,18 @@ test('production vertices encode the first buttress triangle at nine-float inter
       5.65, 1, -8.3, -1, 0, 0, -4.15, 0, 2,
       5.65, 1, -7.7, -1, 0, 0, -3.85, 0, 2,
       5.65, 3.2, -7.7, -1, 0, 0, -3.85, 1, 2));
+});
+
+test('all six full-length pipes clear the ribs and buttresses', () => {
+  const e = load(), count = e.init();
+  const v = new Float32Array(e.memory.buffer, e.ptr(2), count * 9);
+  let ends = 0;
+  for (let i = 0; i < v.length; i += 9) {
+    if (v[i + 8] !== 3 || Math.abs(v[i + 2]) !== 12) continue;
+    ends++;
+    assert.ok(Math.abs(v[i]) < 5.57 && v[i + 1] > 2.1);
+  }
+  assert.equal(ends, 6 * 10 * 6);
 });
 
 test('production shot hits the front of the closed door', () => {
@@ -472,4 +484,56 @@ test('both service frames have outward normals and matching triangle winding', (
     }
     assert.equal(triangles, 5 * 12);
   }
+});
+
+test('normal fire disables a fixture and high power removes its housing', () => {
+  const e = load(), count = e.init();
+  const f = new Float32Array(e.memory.buffer, e.ptr(3), 72);
+  const yaw = Math.atan2(3, 6);
+  e.frame(0, 0, 0, 0, -yaw, -Math.atan2(2.75, Math.hypot(3, 6)), 1);
+  const distance = e.aim_distance();
+  assert.ok(f[51] > 0);
+  assert.equal(e.shoot(0), 0);
+  assert.equal(f[51], 0);
+  e.frame(.1, 0, 0, 0, 0, 0, 1);
+  assert.equal(f[51], 0);
+  assert.equal(e.aim_distance(), distance);
+  const remaining = e.shoot(1);
+  assert.equal(remaining, count - 36);
+  assert.ok(e.aim_distance() > distance);
+  e.frame(0, 0, 0, 0, 2 * yaw, 0, 1);
+  assert.equal(e.shoot(1), remaining - 36);
+  for (let i = 0; i < 50; i++) {
+    e.frame(.1, 0, 0, 0, 0, 0, 1);
+    assert.equal(f[55], 0, 'flicker cannot restore a destroyed light');
+    assert.ok(f[43] > 0);
+  }
+});
+
+test('three charged hits remove the lift, its collision and its prompt', () => {
+  const e = load(), count = e.init();
+  const f = new Float32Array(e.memory.buffer, e.ptr(3), 72);
+  const walk = () => e.frame(.1, 0, 0, 1, 0, 0, 1);
+  for (let i = 0; i < 45; i++) walk();
+  assert.equal(e.shoot(0), 0);
+  for (const stage of [1, 2]) {
+    assert.equal(e.shoot(1), 0);
+    assert.equal(f[66], stage);
+    assert.deepEqual(f.slice(68, 70), f.slice(62, 64));
+    assert.equal(f[61], 1);
+    assert.ok(Math.abs(f[64] + 12.1) < .001);
+  }
+  assert.equal(e.shoot(1), count - 36);
+  assert.equal(f[61], 0);
+  e.interact();
+  for (let i = 0; i < 10; i++) walk();
+  assert.ok(f[18] < -14);
+  assert.equal(f[60], 0);
+  assert.equal(f[61], 0);
+  assert.equal(f[67], 0);
+  e.frame(0, 0, 0, 0, Math.PI, 0, 1);
+  assert.equal(e.shoot(1), 0);
+  assert.equal(f[67], 1);
+  assert.equal(e.shoot(1), 0);
+  assert.ok(e.shoot(1) > 0);
 });
