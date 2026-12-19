@@ -1081,6 +1081,35 @@ impl State {
                 0,
             );
         }
+        for c in [-3., 3.] {
+            // Ladder cable trays above each row of lights: two side rails,
+            // rungs every 30 cm, three cables, and trapezes every 4 m that
+            // share the fixtures' hangers or hang from the vault and ribs.
+            for s in [-1., 1.] {
+                let r = c + s * 0.4;
+                self.cuboid(mn(r, r + s * 0.03), 4.95, -11.85, mx(r, r + s * 0.03), 5.07, 11.85, 3, 3, 3, 0);
+            }
+            for i in 0..79 {
+                let z = i as f32 * 0.3 - 11.7;
+                self.cuboid(c - 0.4, 4.95, z - 0.015, c + 0.4, 4.98, z + 0.015, 3, 3, -1, 0);
+            }
+            for i in 0..3 {
+                let r = 0.022 + 0.008 * i as f32;
+                self.np = 0;
+                self.arc(c - 0.2 + 0.17 * i as f32, 4.98 + r, r, r, PI / 2., PI * 2.5, 6, 2, -1.);
+                self.sweep(-11.85, 11.85, 0.);
+            }
+            for i in 0..5 {
+                let z = i as f32 * 4. - 8.;
+                self.cuboid(c - 0.6, 4.9, z - 0.03, c + 0.6, 4.95, z + 0.03, 2, 2, 2, 0);
+                if i & 1 == 0 {
+                    for s in [-1., 1.] {
+                        let r = c + s * 0.57;
+                        self.cuboid(r - 0.012, 4.95, z - 0.012, r + 0.012, 6.3, z + 0.012, 2, -1, -1, 0);
+                    }
+                }
+            }
+        }
         // Above the strip and outside the walkable deck. No floor contacts.
         self.service_panel(1., 4., 5);
         self.service_panel(-1., -4., 3);

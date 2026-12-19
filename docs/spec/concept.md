@@ -225,6 +225,16 @@ sit between the frame and a recessed plate. These cuboids cast shadows and use t
 usual 2 m texture scale. They sit above the strip, outside the deck, so they add
 no collision rectangles or floor contacts.
 
+In 0.3.19-alpha a ladder cable tray runs above each row of lights at x = ±3 m, from end
+wall to end wall, bringing the corridor to 10,626 vertices. Each is 80 cm wide between
+3 × 12 cm pipe-steel rails at 4.95 m, 45 cm above the fixtures and clear of the ribs.
+79 rungs at a 30 cm pitch (no top faces, which are never seen) carry three dark cables
+of 2.2 to 3.8 cm radius. Trapezes every 4 m sit on the fixtures' hangers at z = ±4 m and
+on their own rods elsewhere. The fixtures light only what is below them, so the trays
+take bounce light alone and read as dark ladders against the vault. They add no
+collision rectangles or contacts. The rungs are most of the vertices: a 60 cm pitch
+would halve them if vertex count matters on phones.
+
 Since 0.3.7-alpha light colours come from a small palette in `src/lib.rs` (`LRGB`, linear
 RGB) that the lights, the bounce bake and the panel glow share through one lookup. All four
 fixtures are cool white (#D6E8FF). The palette also holds warm service white (#FFD6A3),
