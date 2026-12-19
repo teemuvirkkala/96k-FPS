@@ -94,8 +94,7 @@ generators.
 ## Long-term architecture
 
 Rust owns the game rules, JavaScript connects the game to the browser, and GLSL draws the
-scene. These are the boundaries to aim for as features grow. The prototype still handles
-weapon timing in JavaScript.
+scene. These are the boundaries to aim for as features grow.
 
 | Layer | Responsibilities |
 |---|---|
@@ -115,6 +114,78 @@ changed geometry and contact data before refreshing shadows. A moving door only 
 a new lift value and refreshed shadows ([ADR-0007](../adr/0007-shadow-maps-on-demand.md)).
 
 [Room sections](../adr/0020-room-sections.md) use local centimetres. Cargo builds the placement calls, and Wasm uses those calls to generate the mesh, collision rectangles and contact footprints together.
+
+### Procedural asset target
+
+**Benchmark. Can you create a new weapon, machine, architectural structure or entire room
+using only new recipe data, without modifying the engine?**
+
+Test each category separately. Freeze the generators, compiler, shaders and gameplay code.
+Add a definition and its placement or binding in the authoring data, rebuild and inspect
+the result. A weapon can reuse existing firing rules. A new mechanic is outside this test.
+Keep a reproducible example, identify the files changed and report any missing operation
+that still forces a code change. Measure the first asset and a second variant separately.
+
+```text
+Offline authoring (source tables or editor)
+  → host compiler (validate, resolve references, fold constants)
+  → compact recipes or specialized placement calls in the packed page
+  → runtime generators
+      textures and materials | meshes and prefabs | animation and audio
+  → generated assets, collision and lighting
+  → playable world
+```
+
+Use the material interpreter as a model for reusing operations. Keep separate formats
+where they save bytes. Compare direct generated calls with bytecode on identical output.
+Keep editor metadata, validation tools and benchmark fixtures outside the page. Generate
+static assets at load or rebuild. Sample motion and play synthesized cues on game events.
+
+#### Mesh blueprint
+
+Wall recipes currently describe boxes. World construction still calls sweeps and cuboids
+directly. Expose useful operations in local coordinates and compose their results.
+The following vocabulary is a design menu. Introduce an operation when an asset uses it
+and measure its packed cost.
+
+| Stage | Candidate operations | Result |
+|---|---|---|
+| Shape | BOX, CYLINDER, SPHERE, PROFILE → EXTRUDE or LATHE | Local geometry |
+| Modify | BEVEL, INSET, TAPER, TWIST, BEND | Changes scoped to the selected part |
+| Assemble | MATERIAL, TRANSFORM, MIRROR, ARRAY, PREFAB | Named assembly with bounded instances |
+| Emit | Resolve transforms and surface assignments | Vertices, normals, UVs and declared physical bounds |
+
+For example, extrude a profile into a pipe, repeat a beveled collar along it and mirror
+the assembly across a bay. Resolve nested references on the host where possible, retaining
+the flat runtime path of [ADR-0019](../adr/0019-mesh-prefabs.md). Reject cycles, invalid
+parameters and expanded counts beyond buffer capacities before emission. Preserve winding
+under reflection. Derive solid footprints and contact data from the same placement.
+Decorations remain non-solid.
+
+#### Room creation hierarchy
+
+Build on [room sections](../adr/0020-room-sections.md). A level places rooms, a room
+connects modules through openings, and a module places parameterized assemblies.
+For example, one possible authoring tree is
+
+```text
+Level
+├── Industrial hall
+│   ├── Structural bay × 6
+│   │   ├── Support pillar
+│   │   ├── Ceiling arch
+│   │   ├── Pipe bundle
+│   │   └── Light fixture
+│   ├── Floor panel × 24
+│   └── Cargo cluster × 4
+└── Service corridor
+    └── Corridor segment × 8
+```
+
+Validate openings, clearance, stable gameplay IDs and capacity after expansion.
+Keep generation deterministic across rebuilds. Measure the signed change in the complete
+packed page with and without each example under identical build settings. Compression
+shares bytes between assets, so individual differences need not add up.
 
 ## Size optimization principle
 
