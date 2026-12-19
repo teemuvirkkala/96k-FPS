@@ -5,11 +5,11 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.7.0-alpha** adds Splitrail. Each click launches one plasma bolt.
+**Version 0.7.0-alpha** adds Splitrail Overdrive. Each click launches one plasma bolt.
 The rifle holds 30 shots and cools for three seconds when empty.
 
 Aim at an orange cargo box and hold the secondary trigger for three seconds.
-Watch the amber ball grow between the rails. Release at READY to launch a
+Watch the rails spread and the amber ball grow between them. Release at READY to launch a
 larger, slower bolt that costs ten shots. An early release cancels the charge.
 The box and its load collapse when the bolt reaches them.
 
@@ -23,10 +23,10 @@ The box and its load collapse when the bolt reaches them.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
-| JS + shaders | 21,222 | 9,639 |
+| JS + shaders | 35,413 | 15,513 |
 | wasm | 21,351 | 11,299 |
-| Payload (JS + wasm together) | 42,576 | 22,160 |
-| **dist/index.html** | | **22,923 (23.3% of the budget)** |
+| Payload (JS + wasm together) | 56,767 | 28,253 |
+| **dist/index.html** | | **29,016 (29.5% of the budget)** |
 
 For the first comparison, save the base revision's packed page outside `dist/` because it
 does not have a JSON report yet. Keep Node, rustup, npm dependencies and build options the

@@ -192,9 +192,10 @@ is counted against the 96 KiB budget. Resume returns to play.
 Pausing or losing focus clears held controls and cancels pending shots.
 Press or touch again to move or fire.
 
-Splitrail carries 30 shots. Click or tap Fire for one cyan plasma bolt. Hold
+Splitrail Overdrive carries 30 shots. Click or tap Fire for one cyan plasma bolt. Hold
 the right mouse button or Charge for three seconds to grow an amber ball at
-the muzzle. Release at full charge to spend ten shots. Only the slower amber
+the muzzle. The rail covers spread and the cooling fins rise as the ball grows.
+Release at full charge to spend ten shots. Only the slower amber
 bolt breaks cargo on impact. Shooting a lower box also destroys its load.
 The rifle shows remaining shots and charge progress. Emptying it starts a
 three-second cooldown. Toggle the flashlight with F or Light and the side

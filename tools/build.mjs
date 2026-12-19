@@ -72,6 +72,8 @@ const result = buildSync({
   format: 'iife',
   target: 'es2022',
   define: {
+    GV: JSON.stringify(glsl('gun.vert')), GF: JSON.stringify(glsl('gun.frag')),
+    GP: JSON.stringify(glsl('gun-post.frag')),
     BV: JSON.stringify(glsl('bolt.vert')), BF: JSON.stringify(glsl('bolt.frag')),
     VS: JSON.stringify(glsl('room.vert')), FS: JSON.stringify(glsl('room.frag')),
     SV: JSON.stringify(glsl('shadow.vert')), SF: JSON.stringify(glsl('shadow.frag')),
