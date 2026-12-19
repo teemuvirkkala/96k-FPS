@@ -263,12 +263,16 @@ test('a stack can lose its top box alone or collapse from below', () => {
 
 test('packed shadow pass and vertex attributes use the production ABI before and after door movement', () => {
   const e = load(), uploads = [], strides = [];
+  let meshUploads = 0, contactUploads = 0;
+  const location = {hash: ''};
   let tick;
   const noop = () => {};
   const gl = new Proxy({
     getProgramParameter: () => true,
     getInternalformatParameter: () => [4],
     getUniformLocation: (_, name) => name,
+    bufferData: (_, data) => { if (data?.length) meshUploads++; },
+    texSubImage2D: () => contactUploads++,
     vertexAttribPointer: (_, size, type, normalized, stride, offset) => strides.push([size, stride, offset]),
     uniform3fv(name, data, offset, length) {
       assert.equal(name, 'Q');
@@ -282,21 +286,53 @@ test('packed shadow pass and vertex attributes use the production ABI before and
   // Run the real packed loop synchronously with the production Wasm instance.
   runInNewContext(js, {
     document: {querySelector: element, getElementById: element, createElement: element, body: {append: noop}},
-    window: {}, navigator: {}, location: {}, devicePixelRatio: 1,
+    window: {}, navigator: {}, location, devicePixelRatio: 1,
     requestAnimationFrame: callback => { tick = callback; },
     W: wasm, Z: html.length,
     WebAssembly: {instantiate: () => ({then: callback => callback({instance: {exports: e}})})},
   });
+  assert.equal(meshUploads, 1, 'initialization uploads the mesh once');
+  meshUploads = 0;
   assert.deepEqual(strides, [[3, 36, 0], [3, 36, 12], [2, 36, 24], [1, 36, 32]]);
   const y = Math.fround(4.38);
   const expected = [[-3, y, -4], [3, y, -4], [-3, y, 4], [3, y, 4], [0, y, -17]];
   tick(1);
   assert.deepEqual(uploads.splice(0), expected);
+  assert.equal(meshUploads, 0);
+  assert.equal(contactUploads, 0);
+  e.weapon_event(1, 1);
+  tick(2);
+  e.weapon_event(0, 3);
+  assert.equal(meshUploads, 0, 'a shot that changes no geometry does not upload the mesh');
+  assert.equal(contactUploads, 0, 'a shot that changes no geometry does not upload contacts');
   for (let i = 0; i < 60; i++) e.frame(.1, 0, 1, 0, 0, 1);
   tick(101);
   assert.deepEqual(uploads, []);
+  assert.equal(meshUploads, 0, 'movement does not upload the mesh');
+  assert.equal(contactUploads, 0, 'movement does not upload contacts');
   e.interact();
   tick(201);
   assert.ok(new Float32Array(e.memory.buffer, e.ptr(3), 65)[60] > 0);
   assert.deepEqual(uploads, expected);
+  assert.equal(meshUploads, 0, 'door motion only refreshes shadows');
+  assert.equal(contactUploads, 0, 'door motion does not upload contacts');
+  location.hash = '#shadows';
+  uploads.splice(0);
+  tick(202);
+  assert.deepEqual(uploads, expected, '#shadows keeps refreshing shadows every frame');
+  assert.equal(meshUploads, 0);
+  assert.equal(contactUploads, 0);
+  location.hash = '';
+
+  // Aim at the single crate from the same position used by the Rust gameplay test.
+  e.init();
+  for (let i = 0; i < 2; i++) e.frame(.1, 0, 1, 0, 0, 1);
+  for (let i = 0; i < 8; i++) e.frame(.1, 1, 0, 0, 0, 1);
+  e.frame(0, 0, 0, Math.PI / 2, .85, 1);
+  e.weapon_event(8, 201);
+  e.weapon_event(3, 202);
+  e.weapon_event(2, 1202);
+  tick(1202);
+  assert.equal(meshUploads, 1, 'destruction uploads the mesh once');
+  assert.equal(contactUploads, 1, 'destruction uploads contacts once');
 });
