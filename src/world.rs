@@ -20,10 +20,7 @@ pub(super) const DOOR_FRONT: f32 = -12.1;
 pub(super) const DOOR_BACK: f32 = -12.3;
 pub(super) const BAY_END: f32 = -21.;
 
-// Bits identify the crates removed by a direct hit on each level crate.
-pub(super) const DESTROY: [u32; 7] = [
-    0b11, 1 << 1, 1 << 2, 1 << 3, (1 << 4) | (1 << 5), 1 << 5, 1 << 6,
-];
+include!(concat!(env!("OUT_DIR"), "/rooms.rs"));
 
 // Maximum with all targets intact, excluding the prefab batch. Checked in recipe tests.
 pub(super) const OTHER_VERTICES: usize = 10824;
@@ -78,16 +75,13 @@ impl State {
         self.cuboid(-4., 0., -21.2, 4., 4.6, -21., 1, -1, -1, 0);
         self.target(LIGHT + 4, 2, 4, -0.7, 4.4, -17.35, 0.7, 4.6, -16.65, FIT);
         self.cuboid(-2.8, 2.8, -21., 2.8, 3., -20.95, 7, 7, 7, FIT);
-        let cargo = FIT | SOLID | BV;
-        self.target(0, 5, -1, -3.3, 0., -20., -2., 1.3, -18.7, cargo);
-        self.target(1, 5, -1, -3.2, 1.3, -19.9, -2.1, 2.4, -18.8, FIT | BV);
-        self.target(2, 5, -1, 1.6, 0., -17., 3., 1.4, -15.6, cargo);
+        bay_cargo!(self);
     }
 
     pub(super) fn wall_prefabs(&mut self) {
         // Above the strip and outside the walkable deck. No floor contacts.
         use recipe::panel;
-        recipe::place!(self, panel(1, 4, 5), panel(-1, -4, 3));
+        wall_panels!(self);
     }
 
     fn build(&mut self) {
@@ -278,11 +272,7 @@ impl State {
         self.target(SEALED, 8, -1, -1.5, 0., 11.75, 1.5, 3.7, RZ, FIT | REST);
         self.cuboid(-0.7, 4.25, 11.92, 0.7, 4.4, RZ, 10, 10, 10, FIT);
         self.service_bay();
-        let k = FIT | SOLID | REST | BV;
-        self.target(3, 5, -1, 2., 0., -7., 3.2, 1.2, -5.8, k); // cargo
-        self.target(4, 5, -1, -4., 0., 6., -2.8, 1.2, 7.2, k);
-        self.target(5, 5, -1, -3.85, 1.2, 6.15, -2.95, 2.1, 7.05, FIT | REST | BV);
-        self.target(6, 5, -1, 3.3, 0., 8.6, 4.3, 1., 9.6, k);
+        hall_cargo!(self);
 
         // The corridor shell, counter-clockwise seen from +z, so normals point in.
         self.mesh.np = 0;

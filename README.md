@@ -21,6 +21,7 @@ A glowing edge spreads from the hit, vaporizing the box and its load as a small 
 - Decisions: [docs/adr/](docs/adr/README.md)
 - [Authoring a mesh recipe](docs/adr/0018-mesh-recipes.md#authoring-a-wall-asset)
 - [Adding and placing a mesh prefab](docs/adr/0019-mesh-prefabs.md#place-a-prefab-twice)
+- [Authoring a room section](docs/adr/0020-room-sections.md#move-a-section)
 
 ## Size
 
@@ -190,6 +191,7 @@ so it must be served over HTTP, not opened as a file.
 ## Layout
 
 ```
+build.rs, rooms.rs  validate sections and emit placement calls during the Cargo build
 src/lib.rs          Wasm exports and static storage
 src/math.rs         shared numeric helpers
 src/materials.rs    texture programs and material generation

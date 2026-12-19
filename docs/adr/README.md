@@ -21,6 +21,7 @@
 | [ADR-0017](0017-splitrail.md) | Trace Splitrail bolts over time | Accepted |
 | [ADR-0018](0018-mesh-recipes.md) | Share wall assemblies as validated mesh recipes | Accepted |
 | [ADR-0019](0019-mesh-prefabs.md) | Expand flat mesh prefabs during world construction | Accepted |
+| [ADR-0020](0020-room-sections.md) | Compile room sections to direct Rust calls | Accepted |
 
 Add a new file `NNNN-short-name.md` for each decision and a row here. Supersede a
 decision with a new one instead of rewriting it.
