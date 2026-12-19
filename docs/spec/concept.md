@@ -91,6 +91,45 @@ preview and an exporter that writes the compact format and drops unused operator
 build. The editor has no size limit and can itself be a web app that shares the same wasm
 generators.
 
+## Long-term architecture
+
+Rust owns the game rules, JavaScript connects the game to the browser, and GLSL draws the
+scene. These are the boundaries to aim for as features grow. The prototype still handles
+weapon timing in JavaScript.
+
+| Layer | Responsibilities |
+|---|---|
+| `no_std` Rust compiled to WebAssembly | Generate textures, geometry, levels and baked lighting. Interpret player actions, advance movement, collision, doors, weapons, damage and enemy AI. Generate samples for procedural audio. |
+| JavaScript | Unpack the page, collect keyboard, mouse and touch events, manage pointer lock and pause, schedule frames, issue WebGL2 commands, draw the HUD and weapon overlay, and play audio through Web Audio. |
+| GLSL | Transform vertices, shade materials, sample shadows and baked lighting, and apply visual effects such as bloom and tone mapping. |
+
+Keep the interface small. JavaScript turns device events into axes and button actions.
+Preserve the order and timing of presses and releases that happen between frames. Rust
+applies gameplay rules and writes the camera, lights and other render data into Wasm
+memory. JavaScript reads those buffers through typed arrays and updates GPU resources
+when the world changes. Keep browser handles in JavaScript and reuse buffers across frames.
+
+For example, Rust decides whether a charged shot destroys a crate and updates collision
+and geometry. JavaScript draws the muzzle flash even when the shot misses. It uploads
+changed geometry and contact data before refreshing shadows. A moving door only needs
+a new lift value and refreshed shadows ([ADR-0007](../adr/0007-shadow-maps-on-demand.md)).
+
+## Size optimization principle
+
+**Choose the implementation that produces the smallest final compressed HTML while
+meeting performance and maintainability requirements.**
+
+Compare equivalent behavior on desktop and phones. Run `npm run build` on the base and
+candidate with the same toolchain and production settings. Report both byte counts for
+`dist/index.html` and the difference in bytes. The entire file must fit in 96 KiB
+(98,304 bytes), including the loader.
+
+The [packer](../../tools/build.mjs) compresses JavaScript, inlined shaders and Wasm
+together. Use individual sizes to investigate changes. Adding their separately compressed
+sizes cannot predict the final result. When moving a rule into Rust, include the cost of
+new exports and JavaScript glue in the comparison. If both versions meet the requirements,
+keep the smaller one. When sizes tie, prefer the simpler implementation.
+
 ## Technical plan (draft)
 
 1. **Rules.** One HTML file, ≤ 98,304 bytes on disk, no network requests other than the page
