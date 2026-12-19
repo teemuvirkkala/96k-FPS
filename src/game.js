@@ -54,9 +54,9 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     const T = gl.TEXTURE_2D_ARRAY;
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(T, gl.createTexture());
-    gl.texStorage3D(T, 10, i ? gl.RGBA8 : gl.SRGB8_ALPHA8, 512, 512, 8);
-    gl.texSubImage3D(T, 0, 0, 0, 0, 512, 512, 8, gl.RGBA, gl.UNSIGNED_BYTE,
-        new Uint8Array(M, e.ptr(i), 8 * 512 * 512 * 4));
+    gl.texStorage3D(T, 10, i ? gl.RGBA8 : gl.SRGB8_ALPHA8, 512, 512, 10);
+    gl.texSubImage3D(T, 0, 0, 0, 0, 512, 512, 10, gl.RGBA, gl.UNSIGNED_BYTE,
+        new Uint8Array(M, e.ptr(i), 10 * 512 * 512 * 4));
     gl.generateMipmap(T);
     gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     if (af) gl.texParameterf(T, af.TEXTURE_MAX_ANISOTROPY_EXT, aniso);

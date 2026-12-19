@@ -93,7 +93,7 @@ const TS: usize = 512;
 const TS: usize = 1024;
 const RECIPE_SIZE: f32 = 256.0; // Mortar, bevel and height units per tile.
 const TP: usize = TS * TS;
-const NMAT: usize = 8;
+const NMAT: usize = 10;
 
 type Texel = [u8; 4];
 
@@ -272,6 +272,70 @@ fn brick(x: f32, y: f32, p: &[u8; 7]) -> f32 {
 
 const PARAM_COUNT: [u8; 18] = [0, 4, 4, 7, 3, 3, 4, 4, 7, 8, 1, 1, 1, 2, 1, 3, 2, 3];
 
+// Sculpt the seven faces in the existing wall layers before differentiating
+// the height field. Coordinates are in recipe units (128 per metre).
+fn wall_face(m: usize, x: f32, y: f32, h: &mut f32, colour: &mut [f32; 3]) {
+    let width = if m == 9 { 256. } else { 128. };
+    let height = if m == 1 { 128. } else { 256. };
+    let u = fra(x / width) * width;
+    let v = fra(y / height) * height;
+    let dx = mn(u, width - u);
+    let dy = mn(v, height - v);
+    let edge = mn(dx, dy);
+    let inside = sat((edge - CENTRE as f32) / (CENTRE_BEVEL + 1) as f32);
+    let band = |d: f32| sat(0.5 * d);
+    let tone;
+    if m == 9 {
+        // Diagonal stiffeners meet the inside of the perimeter frame.
+        let brace = inside * band(9. - ab(dx - dy));
+        *h += 0.42 * brace;
+        tone = 1. - 0.28 * (inside - brace);
+    } else if m == 8 {
+        if x < 128. {
+            // Five vertical ribs on the tall plate.
+            let rib = inside * band(4. - ab(fra(u / 16.) - 0.5) * 16.);
+            *h = lerp(*h, 1.2, rib);
+            tone = 1. + 0.18 * rib;
+        } else {
+            // A vertical pull across a recessed pocket on the hatch.
+            let a = ab(u - 92.);
+            let b = ab(v - 128.);
+            let pocket = band(mn(9. - a, 25. - b));
+            let handle = band(mn(4. - a, 21. - b));
+            *h += 0.95 * handle - 0.48 * pocket;
+            tone = 1. - 0.72 * pocket + 0.89 * handle;
+        }
+    } else if y >= 128. {
+        if x < 128. {
+            // Recess the centre below the surrounding rim.
+            *h -= 0.7 * inside;
+            tone = 1. - 0.26 * inside;
+        } else {
+            // Clip each corner of the raised face at 45 degrees.
+            let cut = inside * band(65. - dx - dy);
+            *h -= 0.4 * cut;
+            tone = 1. - 0.32 * cut;
+        }
+    } else if x < 128. {
+        // Four bolt heads seated in dark circular sockets around the vent.
+        let a = dx - 12.;
+        let b = dy - 12.;
+        let radius = sqr(a * a + b * b);
+        let socket = band(7. - radius);
+        let bolt = band(4.5 - radius);
+        *h += 0.65 * bolt - 0.25 * socket;
+        tone = 1. - 0.7 * socket + 0.92 * bolt;
+    } else {
+        // A second raised frame separated from the centre by a channel.
+        let frame = band(5. - ab(edge - 12.));
+        *h += 0.36 * frame;
+        tone = 1. - 0.32 * band(4. - ab(edge - 18.));
+    }
+    for channel in colour {
+        *channel *= tone;
+    }
+}
+
 // Runs the material program that starts at MATERIALS[pc].
 fn run(s: &mut State, m: usize, mut pc: usize) {
     s.col.fill([0.5; 3]);
@@ -289,9 +353,27 @@ fn run(s: &mut State, m: usize, mut pc: usize) {
         for k in 0..8 {
             a[k] = *MATERIALS.get(pc + 1 + k).unwrap_or(&0);
         }
+        // Only the 2 by 2 panel masks change. Keep the grime gradient,
+        // edge widths and slot pitch in the original 2 m texture space.
+        if m >= 8 && op == BRICK && a[1] == 2 && a[2] == 2 {
+            a[1] = if m == 8 { 2 } else { 1 };
+            a[2] = 1;
+        }
         let r = |k: usize| a[k] as usize & 7; // register operand
         let (d, r1, r2, r3) = (r(0), r(1), r(2), r(3));
         let p = &[a[1], a[2], a[3], a[4], a[5], a[6], a[7]];
+        if op == NORMAL && (m == 1 || m >= 8) {
+            let unit = RECIPE_SIZE / TS as f32;
+            for i in 0..TP {
+                wall_face(
+                    m,
+                    ((i % TS) as f32 + 0.5) * unit,
+                    ((i / TS) as f32 + 0.5) * unit,
+                    &mut reg[d][i],
+                    &mut s.col[i],
+                );
+            }
+        }
         for i in 0..TP {
             let (px, py) = (i % TS, i / TS);
             let (x, y) = ((px as f32 + 0.5) / TS as f32, (py as f32 + 0.5) / TS as f32);
@@ -299,6 +381,8 @@ fn run(s: &mut State, m: usize, mut pc: usize) {
             match op {
                 NOISE => reg[d][i] = noise(x, y, a[1] as i32, a[2] as i32, a[3] as u32),
                 CELLS => reg[d][i] = cells(x, y, a[1] as i32, a[2] as i32, a[3] as u32),
+                // Keep the vent mask on square plates only.
+                BRICK if m >= 8 && p[5] != 0 && p[1] == 1 => reg[d][i] = 0.,
                 BRICK => reg[d][i] = brick(x, y, p),
                 ADD => reg[d][i] = reg[r1][i] + reg[r2][i],
                 MUL => reg[d][i] = reg[r1][i] * reg[r2][i],
@@ -577,7 +661,12 @@ pub extern "C" fn init() -> i32 {
     // SAFETY: single-threaded, non-reentrant wasm instance.
     let s = unsafe { &mut *(&raw mut STATE) };
     let mut p = 0;
-    for m in 0..NMAT {
+    for m in 0..8 {
+        if m == 1 {
+            // Reuse the wall program for two tall plates and one full plate.
+            run(s, 8, p);
+            run(s, 9, p);
+        }
         run(s, m, p);
         while MATERIALS[p] != END {
             p += PARAM_COUNT[MATERIALS[p] as usize] as usize + 1;
