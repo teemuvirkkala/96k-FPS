@@ -282,7 +282,7 @@ test('a stack can lose its top box alone or collapse from below', () => {
 test('packed shadow pass and vertex attributes use the production ABI before and after door movement', () => {
   const e = load(), uploads = [], strides = [];
   let meshUploads = 0, contactUploads = 0;
-  const location = {hash: ''};
+  const location = {hash: '', search: ''};
   let tick;
   const noop = () => {};
   const gl = new Proxy({
@@ -313,13 +313,13 @@ test('packed shadow pass and vertex attributes use the production ABI before and
     createRadialGradient: () => ({addColorStop: noop}),
   }, {get: (target, key) => target[key] ?? noop});
   const element = () => ({
-    style: {}, after: noop, querySelector: element, getContext: () => gun,
+    style: {}, children: [], append: noop, setAttribute: noop, after: noop, querySelector: element, getContext: () => gun,
     clientWidth: 640, clientHeight: 360,
   });
   // Run the real packed loop synchronously with the production Wasm instance.
   runInNewContext(js, {
     performance, document: {querySelector: () => ({...element(), getContext: () => gl}), getElementById: element, createElement: element, body: {append: noop}},
-    window: {}, navigator: {}, location, devicePixelRatio: 1,
+    URLSearchParams, matchMedia: () => ({matches:false}), window: {}, navigator: {}, location, devicePixelRatio: 1,
     requestAnimationFrame: callback => { tick = callback; },
     W: wasm, Z: html.length,
     WebAssembly: {instantiate: () => ({then: callback => callback({instance: {exports: e}})})},

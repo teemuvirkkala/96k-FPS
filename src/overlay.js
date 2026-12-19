@@ -366,7 +366,7 @@ export function createOverlay(c) {
   const post = compileProgram(gl, PV, GP);
 
   const blur = gl.getUniformLocation(post, 'B');
-  function drawGun(w, h, {inspect, light, ammo, charge, power}, flash) {
+  function drawGun(w, h, {inspect, light, ammo, charge}, recoil, reduced) {
     if (overlay.width != w || overlay.height != h) {
       surface.width = overlay.width = w;
       surface.height = overlay.height = h;
@@ -380,14 +380,14 @@ export function createOverlay(c) {
     const narrow = navigator.maxTouchPoints && (w < h * 1.53 || innerWidth < 710);
     const a = inspect ? 0.32 : -0.983,
       b = Math.sqrt(1 - a * a),
-      D = inspect ? 10 : 4.7 - flash * 0.18,
+      D = inspect ? 10 : 4.7 - recoil * 0.18,
       F = inspect ? 1030 : 435;
     const X = inspect ? 0.08 : narrow ? 0.84 : 1.72,
       Y = inspect ? 0.18 : -2.18;
     gl.uniform4f(view, a, b, 0, D);
     gl.uniform4f(projection, X, Y, (2 * scale * F) / w, (2 * scale * F) / h);
     const q = ammo ? charge : 0;
-    gl.uniform1f(energy, q || flash * power);
+    gl.uniform1f(energy, q);
     gl.uniform1f(lamp, +light);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, count);
@@ -411,7 +411,7 @@ export function createOverlay(c) {
     const screen = (u, v) => (inspect ? project(-0.08 - u, 0.25 - v, 0.51) : project(-1.332, 0.801 - v, 0.4 - u));
     const black = '#030c13',
       steel = '#234259',
-      colour = charge || (power && flash) ? hot : cyan;
+      colour = charge ? hot : cyan;
     const [x, y] = screen(0, 0),
       [r, t] = screen(0.76, 0),
       [l, d] = screen(0, 0.35);
@@ -454,9 +454,9 @@ export function createOverlay(c) {
     }
 
     if (inspect) return;
-    if ((ammo && charge) || flash) {
+    if (q && !reduced) {
       const [x, y] = project(2.78, 0.56, 0);
-      const radius = 6 + 43 * (ammo ? charge : 0) + flash * 11;
+      const radius = 6 + 43 * q;
       const t = performance.now() * 0.003;
       g.save();
       g.translate(x, y);
@@ -515,10 +515,25 @@ export function createOverlay(c) {
     }
     g.beginPath();
     g.arc(0, 0, 9, 0, 7);
+    g.strokeStyle = '#081820';
+    g.lineWidth = 6;
+    g.stroke();
+    g.lineWidth = 2;
     g.strokeStyle = '#fff';
     g.stroke();
     g.fillStyle = '#fff';
     g.fillRect(-1, -1, 2, 2);
+    if (q) {
+      g.beginPath();
+      g.arc(0, 0, 9, -Math.PI/2, Math.PI*(2*q-.5));
+      g.strokeStyle = hot;
+      g.lineWidth = 4;
+      g.stroke();
+      if (q == 1) {
+        g.fillStyle = hot;
+        g.fillRect(-3,-3,6,6);
+      }
+    }
   }
   return {overlay, drawGun, cyan, hot};
 }
