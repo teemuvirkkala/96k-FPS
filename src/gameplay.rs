@@ -21,9 +21,9 @@ impl State {
         }
     }
     pub(super) fn row(&mut self, r: usize, x: f32, y: f32, z: f32, w: f32) {
-        self.fr[r] = x;
-        self.fr[4 + r] = y;
-        self.fr[8 + r] = z;
-        self.fr[12 + r] = w;
+        self.fr[FRAME_VIEW_START + r] = x;
+        self.fr[FRAME_VIEW_START + FRAME_ROW_STRIDE + r] = y;
+        self.fr[FRAME_VIEW_START + 2 * FRAME_ROW_STRIDE + r] = z;
+        self.fr[FRAME_VIEW_START + 3 * FRAME_ROW_STRIDE + r] = w;
     }
 }

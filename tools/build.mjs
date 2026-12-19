@@ -16,12 +16,14 @@ import {dirname, resolve} from 'node:path';
 import {deflateRawSync, constants} from 'node:zlib';
 import {instrument} from './instrument.mjs';
 import {transformSync} from 'esbuild';
+import {readLayout} from './layout.mjs';
 
 export const BUDGET = 96 * 1024;
 const root = new URL('..', import.meta.url).pathname;
 const at = (p) => root + p;
 const debug = process.argv.includes('--debug');
 const {version} = JSON.parse(readFileSync(at('package.json'), 'utf8'));
+const layout = readLayout(readFileSync(at('src/layout.rs'), 'utf8'));
 const diagnostics = process.argv.includes('--diagnostics');
 const reportArg = process.argv.indexOf('--report');
 const reportPath = reportArg < 0 ? null : process.argv[reportArg + 1];
@@ -72,6 +74,7 @@ const js = transformSync(diagnostics ? instrument(game) : game, {
     VS: JSON.stringify(glsl('room.vert')), FS: JSON.stringify(glsl('room.frag')),
     SV: JSON.stringify(glsl('shadow.vert')), SF: JSON.stringify(glsl('shadow.frag')),
     PV: JSON.stringify(glsl('post.vert')), PF: JSON.stringify(glsl('post.frag')),
+    ...Object.fromEntries(Object.entries(layout).map(([name, value]) => [name, String(value)])),
   },
 }).code.trim();
 const jsBytes = Buffer.from(js);

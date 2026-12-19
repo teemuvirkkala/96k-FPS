@@ -16,7 +16,7 @@ if (!gl) throw 'WebGL2 is not available';
 WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   let n = e.init();
   const M = e.memory.buffer;
-  const F = new Float32Array(M, e.ptr(3), 65);
+  const F = new Float32Array(M, e.ptr(PTR_FRAME), FRAME_LEN);
 
   const program = (vs, fs) => {
     const p = gl.createProgram();
@@ -39,10 +39,10 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       uK = gl.getUniformLocation(O, 'K');
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(M, e.ptr(2), n * 9), gl.STATIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(M, e.ptr(PTR_VERTICES), n * VERTEX_STRIDE), gl.STATIC_DRAW);
   [3, 3, 2, 1].reduce((o, s, i) => {
     gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i, s, gl.FLOAT, false, 36, o);
+    gl.vertexAttribPointer(i, s, gl.FLOAT, false, VERTEX_STRIDE * 4, o);
     return o + s * 4;
   }, 0);
 
@@ -57,7 +57,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     gl.bindTexture(T, gl.createTexture());
     gl.texStorage3D(T, 10, i ? gl.RGBA8 : gl.SRGB8_ALPHA8, 512, 512, 10);
     gl.texSubImage3D(T, 0, 0, 0, 0, 512, 512, 10, gl.RGBA, gl.UNSIGNED_BYTE,
-        new Uint8Array(M, e.ptr(i), 10 * 512 * 512 * 4));
+        new Uint8Array(M, e.ptr(i ? PTR_NORMALS : PTR_ALBEDO), 10 * 512 * 512 * 4));
     gl.generateMipmap(T);
     gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     if (af) gl.texParameterf(T, af.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
@@ -72,17 +72,17 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     gl.texImage2D(D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(M, e.ptr(i), w * h * 4));
     gl.uniform1i(u(name), unit);
   };
-  image(4, 'D', 5, 256, 256);
+  image(4, 'D', PTR_DETAIL, 256, 256);
   gl.texParameteri(D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.generateMipmap(D);
-  image(5, 'C', 6, 256, 512);
+  image(5, 'C', PTR_CONTACT, 256, 512);
   gl.texParameteri(D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 
   // Bounce light: a grid of probes (see lib.rs), blended by the hardware.
   const T3 = gl.TEXTURE_3D;
   gl.activeTexture(gl.TEXTURE3);
   gl.bindTexture(T3, gl.createTexture());
-  gl.texImage3D(T3, 0, gl.RGBA16F, 27, 6, 13, 0, gl.RGBA, gl.FLOAT, new Float32Array(M, e.ptr(4), 27 * 6 * 13 * 4));
+  gl.texImage3D(T3, 0, gl.RGBA16F, 27, 6, 13, 0, gl.RGBA, gl.FLOAT, new Float32Array(M, e.ptr(PTR_PROBES), 27 * 6 * 13 * 4));
   gl.texParameteri(T3, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.uniform1i(u('I'), 3);
 
@@ -399,7 +399,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     const r = Math.min(devicePixelRatio, 2);
     const w = c.clientWidth * r | 0, h = c.clientHeight * r | 0;
     if (c.width != w || c.height != h) c.width = w, c.height = h;
-    const lift = F[60];
+    const lift = F[DOOR_HEIGHT];
     e.frame(dt, sx, sz, lookX, lookY, w / h);
     if (pending != null || (firing && start == null && now >= next)) {
       power = pending || 0;
@@ -409,10 +409,10 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       const count = e.shoot(power);
       if (count) {
         n = count;
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(M, e.ptr(2), n * 9));
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(M, e.ptr(PTR_VERTICES), n * VERTEX_STRIDE));
         gl.activeTexture(gl.TEXTURE5);
         gl.texSubImage2D(D, 0, 0, 0, 256, 512, gl.RGBA, gl.UNSIGNED_BYTE,
-            new Uint8Array(M, e.ptr(6), 256 * 512 * 4));
+            new Uint8Array(M, e.ptr(PTR_CONTACT), 256 * 512 * 4));
         shadows = 1;
       }
     }
@@ -421,9 +421,9 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       drawGun(w, h, start == null ? 0 : energy(now), flash, power);
       dirty = flash || start != null;
     }
-    if (lift != F[60]) shadows = 1;
-    if (prompt != F[61]) {
-      prompt = F[61];
+    if (lift != F[DOOR_HEIGHT]) shadows = 1;
+    if (prompt != F[DOOR_ACTION]) {
+      prompt = F[DOOR_ACTION];
       action.hidden = !prompt;
       action.textContent = (navigator.maxTouchPoints ? '' : '[E] ') + (prompt > 0 ? 'Open' : 'Close');
     }
@@ -436,7 +436,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     if (shadows || everyFrame) {
       shadows = 0;
       gl.useProgram(Q);
-      gl.uniform1f(qH, F[60]);
+      gl.uniform1f(qH, F[DOOR_HEIGHT]);
       gl.bindFramebuffer(FB, shadowBuffer);
       gl.viewport(0, 0, SM, SM);
       for (let i = 0; i < 5; i++) {
@@ -451,11 +451,11 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     gl.bindFramebuffer(FB, sceneBuffer);
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix4fv(uV, false, F, 0, 16);
-    gl.uniform4fv(uE, F, 16, 4);
-    gl.uniform4fv(uL, F, 20, 40);
-    gl.uniform4f(impact, F[62], F[63], F[64], flash * (1 + power * 5));
-    gl.uniform1f(uH, F[60]);
+    gl.uniformMatrix4fv(uV, false, F, FRAME_VIEW_START, FRAME_VIEW_LEN);
+    gl.uniform4fv(uE, F, FRAME_EYE_START, FRAME_EYE_LEN);
+    gl.uniform4fv(uL, F, FRAME_LIGHTS_START, FRAME_LIGHTS_LEN);
+    gl.uniform4f(impact, F[HIT_X], F[HIT_Y], F[HIT_Z], flash * (1 + power * 5));
+    gl.uniform1f(uH, F[DOOR_HEIGHT]);
     gl.drawArrays(gl.TRIANGLES, 0, n);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, hdr ? targets[0] : null);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);

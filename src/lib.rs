@@ -18,12 +18,15 @@ unsafe extern "C" {
 mod gameplay;
 mod geometry;
 mod lighting;
+#[allow(dead_code)]
+mod layout;
 mod materials;
 mod math;
 mod world;
 
 use geometry::*;
 use lighting::*;
+use layout::*;
 use materials::*;
 use math::*;
 use world::*;
@@ -31,14 +34,14 @@ use world::*;
 // Keep static storage zeroed so the linker can omit the large buffers.
 // An initial value for even one field would put the whole struct in the file.
 struct State {
-    verts: [[f32; 9]; 32768], // position, normal, UV, material layer
+    verts: [[f32; VERTEX_STRIDE]; 32768], // position, normal, UV, material layer
     solid: [[f32; 4]; 32],    // collision rectangles (x0, z0, x1, z1)
     feet: [[f32; 6]; 32],     // contact footprints (low xyz, high xyz)
     pr: [Pt; 64],
     pl: [[f32; 6]; 48],
     contact: [Texel; CW * CH],
     pos: [f32; 2],
-    fr: [f32; 65],
+    fr: [f32; FRAME_LEN],
     destroyed: u32,
     cargo: [(usize, usize); 7], // triangle vertex ranges by crate
     nv: usize,
@@ -66,7 +69,7 @@ struct State {
 }
 
 static mut STATE: State = State {
-    verts: [[0.; 9]; 32768],
+    verts: [[0.; VERTEX_STRIDE]; 32768],
     solid: [[0.; 4]; 32],
     feet: [[0.; 6]; 32],
     pr: [Pt {
@@ -81,7 +84,7 @@ static mut STATE: State = State {
     pl: [[0.; 6]; 48],
     contact: [[0; 4]; CW * CH],
     pos: [0.; 2],
-    fr: [0.; 65],
+    fr: [0.; FRAME_LEN],
     destroyed: 0,
     cargo: [(0, 0); 7],
     nv: 0,
@@ -154,15 +157,15 @@ pub extern "C" fn ptr(i: i32) -> *mut u8 {
     let s = &raw mut STATE;
     // SAFETY: only form raw addresses of fields in static storage.
     unsafe {
-        match i {
-            0 => (&raw mut (*s).albedo).cast(),
-            1 => (&raw mut (*s).normals).cast(),
-            2 => (&raw mut (*s).verts).cast(),
-            3 => (&raw mut (*s).fr).cast(),
-            4 => (&raw mut (*s).probe).cast(),
-            5 => (&raw mut (*s).detail).cast(),
+        match i as usize {
+            PTR_ALBEDO => (&raw mut (*s).albedo).cast(),
+            PTR_NORMALS => (&raw mut (*s).normals).cast(),
+            PTR_VERTICES => (&raw mut (*s).verts).cast(),
+            PTR_FRAME => (&raw mut (*s).fr).cast(),
+            PTR_PROBES => (&raw mut (*s).probe).cast(),
+            PTR_DETAIL => (&raw mut (*s).detail).cast(),
             #[cfg(feature = "diagnostics")]
-            7 => (&raw mut (*s).height).cast(),
+            PTR_HEIGHT => (&raw mut (*s).height).cast(),
             _ => (&raw mut (*s).contact).cast(),
         }
     }
@@ -181,8 +184,8 @@ pub extern "C" fn shoot(power: f32) -> usize {
     for i in (0..s.nv).step_by(3) {
         let project = |j: usize| {
             let v = &s.verts[i + j];
-            let y = v[1] + if v[8] == 6. { f[60] } else { 0. };
-            let row = |r: usize| f[r] * v[0] + f[r + 4] * y + f[r + 8] * v[2] + f[r + 12];
+            let y = v[1] + if v[8] == 6. { f[DOOR_HEIGHT] } else { 0. };
+            let row = |r: usize| f[r] * v[0] + f[r + FRAME_ROW_STRIDE] * y + f[r + 2 * FRAME_ROW_STRIDE] * v[2] + f[r + 3 * FRAME_ROW_STRIDE];
             [row(0), row(1), row(3)]
         };
         let (a, b, c) = (project(0), project(1), project(2));
@@ -197,7 +200,7 @@ pub extern "C" fn shoot(power: f32) -> usize {
         }
     }
     for j in 0..3 {
-        s.fr[62 + j] = s.fr[16 + j] + nearest * s.fr[4 * j + 3];
+        s.fr[HIT_X + j] = s.fr[FRAME_EYE_START + j] + nearest * s.fr[FRAME_VIEW_START + FRAME_ROW_STRIDE * j + 3];
     }
     if power < 1. {
         return 0;
@@ -292,8 +295,8 @@ pub extern "C" fn frame(
     s.row(2, -fx * A, -fy * A, -fz * A, dot * A + Bz);
     s.row(3, fx, fy, fz, -dot);
     let t = s.time;
-    s.fr[60] = smooth(s.lift) * 3.7;
-    s.fr[61] = if !s.in_reach() {
+    s.fr[DOOR_HEIGHT] = smooth(s.lift) * 3.7;
+    s.fr[DOOR_ACTION] = if !s.in_reach() {
         0.
     } else if s.opening {
         -1.
@@ -301,13 +304,13 @@ pub extern "C" fn frame(
         1.
     };
     let fr = &mut s.fr;
-    fr[16] = ex;
-    fr[17] = ey;
-    fr[18] = ez;
-    fr[19] = t;
+    fr[FRAME_EYE_START] = ex;
+    fr[FRAME_EYE_START + 1] = ey;
+    fr[FRAME_EYE_START + 2] = ez;
+    fr[FRAME_EYE_START + 3] = t;
     for i in 0..5 {
         let p = lpos(i);
-        fr[23 + i * 4] = RADIUS;
+        fr[FRAME_LIGHTS_START + 3 + i * 4] = RADIUS;
         // A failing tube goes dark in bursts, panel and light together.
         let b = if i == 3 && rnd((t * 1.5) as i32, 1, 5) > 0.6 && rnd((t * 15.) as i32, 0, 5) > 0.5
         {
@@ -316,10 +319,10 @@ pub extern "C" fn frame(
             1.
         };
         for j in 0..3 {
-            fr[20 + i * 4 + j] = p[j];
-            fr[40 + i * 4 + j] = lcol(i)[j];
+            fr[FRAME_LIGHTS_START + i * 4 + j] = p[j];
+            fr[FRAME_LIGHTS_START + 20 + i * 4 + j] = lcol(i)[j];
         }
-        fr[43 + i * 4] = steady(i) * b;
+        fr[FRAME_LIGHTS_START + 23 + i * 4] = steady(i) * b;
     }
     fr.as_ptr()
 }

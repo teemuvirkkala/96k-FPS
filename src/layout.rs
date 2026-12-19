@@ -1,0 +1,24 @@
+// Shared Rust and JavaScript memory layout. tools/build.mjs reads these
+// literal constants; keep each definition on one line.
+pub const FRAME_LEN: usize = 65;
+pub const FRAME_VIEW_START: usize = 0;
+pub const FRAME_VIEW_LEN: usize = 16;
+pub const FRAME_EYE_START: usize = 16;
+pub const FRAME_EYE_LEN: usize = 4;
+pub const FRAME_LIGHTS_START: usize = 20;
+pub const FRAME_LIGHTS_LEN: usize = 40;
+pub const FRAME_ROW_STRIDE: usize = 4;
+pub const DOOR_HEIGHT: usize = 60;
+pub const DOOR_ACTION: usize = 61;
+pub const HIT_X: usize = 62;
+pub const HIT_Y: usize = 63;
+pub const HIT_Z: usize = 64;
+pub const PTR_ALBEDO: usize = 0;
+pub const PTR_NORMALS: usize = 1;
+pub const PTR_VERTICES: usize = 2;
+pub const PTR_FRAME: usize = 3;
+pub const PTR_PROBES: usize = 4;
+pub const PTR_DETAIL: usize = 5;
+pub const PTR_CONTACT: usize = 6;
+pub const PTR_HEIGHT: usize = 7;
+pub const VERTEX_STRIDE: usize = 9;
