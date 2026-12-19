@@ -134,14 +134,29 @@ For fixed-camera screenshots, sampling comparisons and source maps, see
 | Move | W A S D or arrow keys | Drag on the left half of the screen |
 | Look | Mouse (click to lock the pointer) | Drag on the right half |
 | Plasma bolt | Left click | Tap Fire |
-| Charge and release | Hold and release right mouse | Hold and release Charge on the right |
+| Charge and release | Hold and release right mouse | Hold Fire in Unified until Ready and release |
 | Toggle under-barrel flashlight | F | Tap Light |
 | Inspect or return to aim | I | Tap Inspect |
-| Open or close nearby door | E | Tap Open or Close above Charge |
+| Open or close nearby door | E | Tap Open or Close beside Pause |
 
-The first tap on a phone switches to full screen.
+On first use, choose a trigger in Pause. Drag Fire to aim while moving with your
+other thumb. Slide onto Cancel and lift to abort. A drag starting elsewhere on
+the right only aims, even if it crosses Fire. Touching the playfield requests
+full screen where supported.
 
-The top-left corner shows frames per second, the average and worst frame time, and the GPU's
+- **Unified** fires once on a tap shorter than 250 ms. From 250 ms until
+  three seconds, releasing cancels. Release at Ready to spend ten rounds.
+  With fewer than ten rounds, tap for a single shot.
+- **Normal** lets you aim as long as you like. Release for one shot.
+- **Tap controls** also work with Tab and Enter or Space. Toggle directions,
+  press Stop to clear them and use the arrows to aim. Fire single shoots once.
+  Toggle Charged, activate Fire charged, adjust aim and activate it again at
+  Ready. Cancel discards the charge. Pause or losing focus clears held actions.
+
+Pause saves the trigger and tap preference on Resume when storage is available.
+See the [mobile control checks](docs/mobile-controls.md) for coverage and limitations.
+
+Add `?debug` to the URL to show frames per second, the average and worst frame time, and the GPU's
 time per frame where the browser can measure it. Add `#shadows` to the address to redraw the
 shadow maps every frame and compare
 ([ADR-0007](docs/adr/0007-shadow-maps-on-demand.md)).
