@@ -319,10 +319,9 @@ fn wall_face(m: usize, x: f32, y: f32, h: &mut f32, colour: &mut [f32; 3]) {
             *h -= 0.7 * inside;
             tone = 1. - 0.26 * inside;
         } else {
-            // Clip each corner of the raised face at 45 degrees.
-            let cut = inside * band(65. - dx - dy);
-            *h -= 0.4 * cut;
-            tone = 1. - 0.32 * cut;
+            // Quiet painted plate, with a shallow centre and no corner cuts.
+            *h -= 0.32 * inside;
+            tone = 1.;
         }
     } else if x < 128. {
         // Four bolt heads seated in dark circular sockets around the vent.
