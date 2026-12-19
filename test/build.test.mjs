@@ -12,6 +12,7 @@ const html = readFileSync(new URL('../dist/index.html', import.meta.url));
 const n = Number(/slice\(-(\d+)\)/.exec(html.toString('latin1'))[1]);
 const raw = inflateRawSync(html.subarray(html.length - n));
 const jsLength = raw[0] | raw[1] << 8 | raw[2] << 16;
+const js = raw.subarray(3, 3 + jsLength).toString();
 const wasm = raw.subarray(3 + jsLength);
 const load = () => new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).exports;
 
@@ -24,8 +25,33 @@ test('the page fits in 96 KiB', () => {
 });
 
 test('the payload unpacks into the JS and a wasm module that needs no imports', () => {
-  assert.match(raw.subarray(3, 3 + jsLength).toString(), /WebAssembly\.instantiate/);
+  assert.match(js, /WebAssembly\.instantiate/);
   assert.deepEqual(WebAssembly.Module.imports(new WebAssembly.Module(wasm)), []);
+});
+
+test('shared layout constants fold into production JS without runtime metadata', () => {
+  for (const name of [
+    'FRAME_LEN', 'FRAME_VIEW_START', 'FRAME_VIEW_LEN', 'FRAME_EYE_START', 'FRAME_EYE_LEN',
+    'FRAME_LIGHTS_START', 'FRAME_LIGHTS_LEN', 'FRAME_ROW_STRIDE', 'DOOR_HEIGHT', 'DOOR_ACTION',
+    'HIT_X', 'HIT_Y', 'HIT_Z', 'PTR_ALBEDO', 'PTR_NORMALS', 'PTR_VERTICES', 'PTR_FRAME',
+    'PTR_PROBES', 'PTR_DETAIL', 'PTR_CONTACT', 'PTR_HEIGHT', 'VERTEX_STRIDE',
+  ]) {
+    assert.doesNotMatch(js, new RegExp(`\\b${name}\\b`));
+  }
+  assert.match(js, /new Float32Array\([^;]+,65\)/);
+  assert.match(js, /new Float32Array\([^,]+,[^,]+,[A-Za-z_$][\w$]*\*9\)/);
+});
+
+test('generated mesh uses complete nine-float vertices and hits end at frame slot 64', () => {
+  const e = load(), count = e.init();
+  assert.equal(count % 3, 0, 'mesh contains complete triangles');
+  const vertices = new Float32Array(e.memory.buffer, e.ptr(2), count * 9);
+  assert.equal(vertices.length, count * 9);
+  const f = new Float32Array(e.memory.buffer, e.ptr(3), 65);
+  e.frame(0, 0, 0, 0, 0, 1);
+  e.shoot(1);
+  assert.ok(f.slice(62, 65).every(Number.isFinite));
+  assert.equal(f.length - 1, 64);
 });
 
 test('material capture hooks stay out of the packed game', () => {
