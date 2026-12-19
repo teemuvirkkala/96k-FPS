@@ -17,46 +17,58 @@ unsafe extern "C" {
 
 mod gameplay;
 mod geometry;
-mod lighting;
 #[allow(dead_code)]
 mod layout;
+mod lighting;
 mod materials;
 mod math;
 mod world;
 
 use geometry::*;
-use lighting::*;
 use layout::*;
+use lighting::*;
 use materials::*;
 use math::*;
 use world::*;
 
 // Keep static storage zeroed so the linker can omit the large buffers.
 // An initial value for even one field would put the whole struct in the file.
-struct State {
-    verts: [[f32; VERTEX_STRIDE]; 32768], // position, normal, UV, material layer
-    solid: [[f32; 4]; 32],    // collision rectangles (x0, z0, x1, z1)
-    feet: [[f32; 6]; 32],     // contact footprints (low xyz, high xyz)
-    pr: [Pt; 64],
-    pl: [[f32; 6]; 48],
-    contact: [Texel; CW * CH],
+struct Player {
     pos: [f32; 2],
-    fr: [f32; FRAME_LEN],
+    yaw: f32,
+    pitch: f32,
+}
+
+struct Door {
+    lift: f32,
+    opening: bool,
     destroyed: u32,
-    cargo: [(usize, usize); 7], // triangle vertex ranges by crate
+}
+
+struct Mesh {
+    verts: [[f32; VERTEX_STRIDE]; 32768], // position, normal, UV, material layer
+    cargo: [(usize, usize); 7],           // triangle vertex ranges by crate
     nv: usize,
+    pr: [Pt; 64],
+    np: usize,
+}
+
+struct Collision {
+    solid: [[f32; 4]; 32], // collision rectangles (x0, z0, x1, z1)
+    feet: [[f32; 6]; 32],  // contact footprints (low xyz, high xyz)
+    contact: [Texel; CW * CH],
     nsolid: usize,
     nfeet: usize,
-    np: usize,
+}
+
+struct Lighting {
+    pl: [[f32; 6]; 48],
     npl: usize,
     probe: Grid,
     prev: Grid,
-    yaw: f32,
-    pitch: f32,
-    time: f32,
-    lift: f32,
-    opening: bool,
+}
 
+struct Materials {
     #[cfg(feature = "diagnostics")]
     height: [[f32; TP]; NMAT],
     albedo: [[Texel; TP]; NMAT],  // sRGB colour + gloss
@@ -68,46 +80,74 @@ struct State {
     detail: [Texel; 256 * 256],
 }
 
-static mut STATE: State = State {
-    verts: [[0.; VERTEX_STRIDE]; 32768],
-    solid: [[0.; 4]; 32],
-    feet: [[0.; 6]; 32],
-    pr: [Pt {
-        x: 0.,
-        y: 0.,
-        nx: 0.,
-        ny: 0.,
-        v: 0.,
-        m: 0,
-        start: false,
-    }; 64],
-    pl: [[0.; 6]; 48],
-    contact: [[0; 4]; CW * CH],
-    pos: [0.; 2],
-    fr: [0.; FRAME_LEN],
-    destroyed: 0,
-    cargo: [(0, 0); 7],
-    nv: 0,
-    nsolid: 0,
-    nfeet: 0,
-    np: 0,
-    npl: 0,
-    probe: [[[[0.; 4]; 3 * GX]; GY]; GZ],
-    prev: [[[[0.; 4]; 3 * GX]; GY]; GZ],
-    yaw: 0.,
-    pitch: 0.,
-    time: 0.,
-    lift: 0.,
-    opening: false,
+struct FrameOutput {
+    values: [f32; FRAME_LEN],
+    time: f32,
+}
 
-    #[cfg(feature = "diagnostics")]
-    height: [[0.; TP]; NMAT],
-    albedo: [[[0; 4]; TP]; NMAT],
-    normals: [[[0; 4]; TP]; NMAT],
-    reg: [[0.0; TP]; 8],
-    col: [[0.0; 3]; TP],
-    mean: [[0.0; 6]; NMAT],
-    detail: [[0; 4]; 256 * 256],
+struct State {
+    player: Player,
+    door: Door,
+    mesh: Mesh,
+    collision: Collision,
+    lighting: Lighting,
+    materials: Materials,
+    frame: FrameOutput,
+}
+
+static mut STATE: State = State {
+    player: Player {
+        pos: [0.; 2],
+        yaw: 0.,
+        pitch: 0.,
+    },
+    door: Door {
+        lift: 0.,
+        opening: false,
+        destroyed: 0,
+    },
+    mesh: Mesh {
+        verts: [[0.; VERTEX_STRIDE]; 32768],
+        cargo: [(0, 0); 7],
+        nv: 0,
+        pr: [Pt {
+            x: 0.,
+            y: 0.,
+            nx: 0.,
+            ny: 0.,
+            v: 0.,
+            m: 0,
+            start: false,
+        }; 64],
+        np: 0,
+    },
+    collision: Collision {
+        solid: [[0.; 4]; 32],
+        feet: [[0.; 6]; 32],
+        contact: [[0; 4]; CW * CH],
+        nsolid: 0,
+        nfeet: 0,
+    },
+    lighting: Lighting {
+        pl: [[0.; 6]; 48],
+        npl: 0,
+        probe: [[[[0.; 4]; 3 * GX]; GY]; GZ],
+        prev: [[[[0.; 4]; 3 * GX]; GY]; GZ],
+    },
+    materials: Materials {
+        #[cfg(feature = "diagnostics")]
+        height: [[0.; TP]; NMAT],
+        albedo: [[[0; 4]; TP]; NMAT],
+        normals: [[[0; 4]; TP]; NMAT],
+        reg: [[0.0; TP]; 8],
+        col: [[0.0; 3]; TP],
+        mean: [[0.0; 6]; NMAT],
+        detail: [[0; 4]; 256 * 256],
+    },
+    frame: FrameOutput {
+        values: [0.; FRAME_LEN],
+        time: 0.,
+    },
 };
 
 // ---------------------------------------------------------------- exports
@@ -127,29 +167,30 @@ pub extern "C" fn init() -> i32 {
     for m in [0, 1, 2, 3, 4, 5, 7] {
         if m == 1 {
             // Reuse the wall program for two tall plates and one full plate.
-            run(s, 8, p);
-            run(s, 9, p);
+            s.materials.run(8, p);
+            s.materials.run(9, p);
         }
-        run(s, m, p);
+        s.materials.run(m, p);
         while MATERIALS[p] != END {
             p += PARAM_COUNT[MATERIALS[p] as usize] as usize + 1;
         }
         p += 1;
     }
-    make_detail(s);
-    s.pos = [0., 10.];
-    s.yaw = 0.;
-    s.pitch = 0.;
-    s.time = 0.;
-    s.lift = 0.;
-    s.opening = false;
-    s.destroyed = 0;
+    s.materials.make_detail();
+    s.player.pos = [0., 10.];
+    s.player.yaw = 0.;
+    s.player.pitch = 0.;
+    s.frame.time = 0.;
+    s.door.lift = 0.;
+    s.door.opening = false;
+    s.door.destroyed = 0;
     s.rebuild();
     for b in 0..3 {
-        s.prev.copy_from_slice(&s.probe);
-        s.gather(b != 0);
+        let (prev, probe) = (&mut s.lighting.prev, &s.lighting.probe);
+        prev.copy_from_slice(probe);
+        s.lighting.gather(b != 0, &s.materials.mean);
     }
-    s.nv as i32
+    s.mesh.nv as i32
 }
 
 #[unsafe(no_mangle)]
@@ -158,17 +199,17 @@ pub extern "C" fn ptr(i: i32) -> *mut u8 {
     // SAFETY: only form raw addresses of fields in static storage.
     unsafe {
         match i as usize {
-            PTR_ALBEDO => (&raw mut (*s).albedo).cast(),
-            PTR_NORMALS => (&raw mut (*s).normals).cast(),
-            PTR_VERTICES => (&raw mut (*s).verts).cast(),
-            PTR_FRAME => (&raw mut (*s).fr).cast(),
-            PTR_PROBES => (&raw mut (*s).probe).cast(),
-            PTR_DETAIL => (&raw mut (*s).detail).cast(),
+            PTR_ALBEDO => (&raw mut (*s).materials.albedo).cast(),
+            PTR_NORMALS => (&raw mut (*s).materials.normals).cast(),
+            PTR_VERTICES => (&raw mut (*s).mesh.verts).cast(),
+            PTR_FRAME => (&raw mut (*s).frame.values).cast(),
+            PTR_PROBES => (&raw mut (*s).lighting.probe).cast(),
+            PTR_DETAIL => (&raw mut (*s).materials.detail).cast(),
             #[cfg(feature = "diagnostics")]
-            PTR_HEIGHT => (&raw mut (*s).height).cast(),
+            PTR_HEIGHT => (&raw mut (*s).materials.height).cast(),
             // Unknown selectors historically alias contact, including height in production.
-            PTR_CONTACT => (&raw mut (*s).contact).cast(),
-            _ => (&raw mut (*s).contact).cast(),
+            PTR_CONTACT => (&raw mut (*s).collision.contact).cast(),
+            _ => (&raw mut (*s).collision.contact).cast(),
         }
     }
 }
@@ -180,17 +221,19 @@ pub extern "C" fn ptr(i: i32) -> *mut u8 {
 pub extern "C" fn shoot(power: f32) -> usize {
     // SAFETY: single-threaded, non-reentrant wasm instance.
     let s = unsafe { &mut *(&raw mut STATE) };
-    let f = &s.fr;
+    let f = &s.frame.values;
     let mut nearest = 60.;
-    let mut hit = s.nv;
-    for i in (0..s.nv).step_by(3) {
+    let mut hit = s.mesh.nv;
+    for i in (0..s.mesh.nv).step_by(3) {
         let project = |j: usize| {
-            let v = &s.verts[i + j];
+            let v = &s.mesh.verts[i + j];
             let y = v[1] + if v[8] == 6. { f[DOOR_HEIGHT] } else { 0. };
             let row = |r: usize| {
                 let k = FRAME_VIEW_START + r;
-                f[k] * v[0] + f[k + FRAME_ROW_STRIDE] * y
-                    + f[k + 2 * FRAME_ROW_STRIDE] * v[2] + f[k + 3 * FRAME_ROW_STRIDE]
+                f[k] * v[0]
+                    + f[k + FRAME_ROW_STRIDE] * y
+                    + f[k + 2 * FRAME_ROW_STRIDE] * v[2]
+                    + f[k + 3 * FRAME_ROW_STRIDE]
             };
             [row(0), row(1), row(3)]
         };
@@ -206,16 +249,17 @@ pub extern "C" fn shoot(power: f32) -> usize {
         }
     }
     for j in 0..(HIT_Z - HIT_X + 1) {
-        s.fr[HIT_X + j] = s.fr[FRAME_EYE_START + j] + nearest * s.fr[FRAME_VIEW_START + FRAME_ROW_STRIDE * j + 3];
+        s.frame.values[HIT_X + j] = s.frame.values[FRAME_EYE_START + j]
+            + nearest * s.frame.values[FRAME_VIEW_START + FRAME_ROW_STRIDE * j + 3];
     }
     if power < 1. {
         return 0;
     }
-    for (id, &(start, end)) in s.cargo.iter().enumerate() {
+    for (id, &(start, end)) in s.mesh.cargo.iter().enumerate() {
         if start <= hit && hit < end {
-            s.destroyed |= world::DESTROY[id];
+            s.door.destroy_cargo(DESTROY[id]);
             s.rebuild();
-            return s.nv;
+            return s.mesh.nv;
         }
     }
     0
@@ -225,9 +269,7 @@ pub extern "C" fn shoot(power: f32) -> usize {
 pub extern "C" fn interact() {
     // SAFETY: single-threaded, non-reentrant wasm instance.
     let s = unsafe { &mut *(&raw mut STATE) };
-    if s.in_reach() {
-        s.opening = !s.opening;
-    }
+    s.door.interact(&s.player);
 }
 
 // View-projection, eye and time, five lights, door height and action.
@@ -245,27 +287,35 @@ pub extern "C" fn frame(
     let dt = mn(dt, 0.1);
     if cfg!(feature = "diagnostics") {
         // Capture interprets the four input axes as an absolute pose.
-        s.pos = [strafe, fwd];
-        s.yaw = dyaw;
-        s.pitch = dpitch;
-        s.time = 0.;
+        s.player.pos = [strafe, fwd];
+        s.player.yaw = dyaw;
+        s.player.pitch = dpitch;
+        s.frame.time = 0.;
     } else {
-        s.time += dt;
-        s.yaw += dyaw;
-        s.pitch = mx(-1.5, mn(1.5, s.pitch - dpitch));
+        s.frame.time += dt;
+        s.player.yaw += dyaw;
+        s.player.pitch = mx(-1.5, mn(1.5, s.player.pitch - dpitch));
     }
-    let (sy, cy, sp, cp) = (sn(s.yaw), cs(s.yaw), sn(s.pitch), cs(s.pitch));
+    let (sy, cy, sp, cp) = (
+        sn(s.player.yaw),
+        cs(s.player.yaw),
+        sn(s.player.pitch),
+        cs(s.player.pitch),
+    );
     if !cfg!(feature = "diagnostics") {
         let l = strafe * strafe + fwd * fwd;
         let k = 4.5 * dt / if l > 1. { sqr(l) } else { 1. };
         // Reverse if someone enters the closing door's travel.
-        if s.under_door() {
-            s.opening = true;
-        }
-        s.lift = sat(s.lift + if s.opening { dt * 1.5 } else { -dt * 1.5 });
-        s.move_axis(0, (cy * strafe + sy * fwd) * k, -FW, FW);
-        let (low, high) = if s.lift < 0.55 {
-            if s.pos[1] > -12.2 {
+        s.door.advance(&s.player, dt);
+        s.player.move_axis(
+            &s.collision.solid[..s.collision.nsolid],
+            0,
+            (cy * strafe + sy * fwd) * k,
+            -FW,
+            FW,
+        );
+        let (low, high) = if s.door.lift < 0.55 {
+            if s.player.pos[1] > -12.2 {
                 (DOOR_FRONT, RZ - 0.25)
             } else {
                 (BAY_END, DOOR_BACK)
@@ -273,9 +323,15 @@ pub extern "C" fn frame(
         } else {
             (BAY_END, RZ - 0.25)
         };
-        s.move_axis(1, (sy * strafe - cy * fwd) * k, low, high);
+        s.player.move_axis(
+            &s.collision.solid[..s.collision.nsolid],
+            1,
+            (sy * strafe - cy * fwd) * k,
+            low,
+            high,
+        );
     }
-    let [ex, ez] = s.pos;
+    let [ex, ez] = s.player.pos;
     let ey = 1.65;
     let (fx, fy, fz) = (sy * cp, sp, -cy * cp);
     let (rx, rz) = (cy, sy);
@@ -288,8 +344,9 @@ pub extern "C" fn frame(
     };
     let A = (far + n) / (n - far);
     let Bz = 2. * far * n / (n - far);
-    s.row(0, rx * fa, 0., rz * fa, -(rx * ex + rz * ez) * fa);
-    s.row(
+    s.frame
+        .row(0, rx * fa, 0., rz * fa, -(rx * ex + rz * ez) * fa);
+    s.frame.row(
         1,
         ux * fb,
         uy * fb,
@@ -297,18 +354,18 @@ pub extern "C" fn frame(
         -(ux * ex + uy * ey + uz * ez) * fb,
     );
     let dot = fx * ex + fy * ey + fz * ez;
-    s.row(2, -fx * A, -fy * A, -fz * A, dot * A + Bz);
-    s.row(3, fx, fy, fz, -dot);
-    let t = s.time;
-    s.fr[DOOR_HEIGHT] = smooth(s.lift) * 3.7;
-    s.fr[DOOR_ACTION] = if !s.in_reach() {
+    s.frame.row(2, -fx * A, -fy * A, -fz * A, dot * A + Bz);
+    s.frame.row(3, fx, fy, fz, -dot);
+    let t = s.frame.time;
+    s.frame.values[DOOR_HEIGHT] = smooth(s.door.lift) * 3.7;
+    s.frame.values[DOOR_ACTION] = if !s.player.in_reach() {
         0.
-    } else if s.opening {
+    } else if s.door.opening {
         -1.
     } else {
         1.
     };
-    let fr = &mut s.fr;
+    let fr = &mut s.frame.values;
     fr[FRAME_EYE_START] = ex;
     fr[FRAME_EYE_START + 1] = ey;
     fr[FRAME_EYE_START + 2] = ez;
