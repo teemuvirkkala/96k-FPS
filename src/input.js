@@ -17,10 +17,8 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   let prompt = 0;
   const input = {
     keys, touches, lookX: 0, lookY: 0,
-    firing: false, start: null, pending: null, dirty: true,
-    next: 0, power: 0, until: 0,
+    dirty: true, until: 0, charge: 0, power: 0,
     get paused() { return menu.open; },
-    energy(now) { return Math.min(1, Math.max(0, (now - input.start) / 1000)); },
     consumeLook() { input.lookX = input.lookY = 0; },
     setDoorPrompt(value) {
       if (prompt == value) return;
@@ -29,21 +27,8 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
       action.textContent = (navigator.maxTouchPoints ? '' : '[E] ') + (prompt > 0 ? 'Open' : 'Close');
     },
   };
-  const press = (alt) => {
-    if (alt) input.start = performance.now();
-    else {
-      input.firing = true;
-      if (input.start == null && input.pending == null) input.pending = 0;
-    }
-  };
-  const release = (alt, cancel) => {
-    if (!alt) input.firing = false;
-    else if (input.start != null) {
-      if (!cancel) input.pending = input.energy(performance.now());
-      input.start = null;
-      input.dirty = true;
-    }
-  };
+  const press = (alt) => { e.weapon_event(1 | (alt ? 2 : 0), performance.now()); input.dirty = true; };
+  const release = (alt, cancel) => { e.weapon_event(cancel ? 4 | (alt ? 2 : 0) : (alt ? 2 : 0), performance.now()); input.dirty = true; };
   // A blur can swallow both key releases and pointer cancellation.
   const fingers = {};
   const reset = () => {
@@ -51,9 +36,8 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
     for (const id in touches) delete touches[id];
     input.lookX = input.lookY = 0;
     fingers[false] = fingers[true] = null;
-    input.next = input.power = input.until = 0;
-    input.firing = false;
-    input.start = input.pending = null;
+    input.until = input.power = input.charge = 0;
+    e.weapon_event(8, performance.now());
     input.dirty = true;
   };
   window.onblur = reset;

@@ -179,10 +179,11 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     const lift = F[DOOR_HEIGHT];
     if (DIAGNOSTICS) globalThis.capture.camera(e, F, w / h);
     else e.frame(dt, sx, sz, input.lookX, input.lookY, w / h);
-    if (input.pending != null || (input.firing && input.start == null && now >= input.next)) {
-      input.power = input.pending || 0;
-      input.pending = null;
-      input.next = now + 160;
+    const weapon = e.weapon_update(now), shot = weapon >>> 21;
+    const charge = (weapon & 2047) / 1000;
+    if (charge != input.charge) input.dirty = true, input.charge = charge;
+    if (shot) {
+      input.power = (weapon >>> 11 & 1023) / 1000;
       input.until = now + 120;
       const count = e.shoot(input.power);
       if (count) {
@@ -195,9 +196,9 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       }
     }
     const flash = Math.max(0, (input.until - now) / 120);
-    if (input.dirty || flash || input.start != null || overlay.width != w || overlay.height != h) {
-      drawGun(w, h, input.start == null ? 0 : input.energy(now), flash, input.power);
-      input.dirty = flash || input.start != null;
+    if (input.dirty || flash || charge || overlay.width != w || overlay.height != h) {
+      drawGun(w, h, charge, flash, input.power);
+      input.dirty = flash || charge > 0 && charge < 1;
     }
     if (lift != F[DOOR_HEIGHT]) shadows = 1;
     input.setDoorPrompt(F[DOOR_ACTION]);

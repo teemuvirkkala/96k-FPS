@@ -150,6 +150,8 @@ static mut STATE: State = State {
     },
 };
 
+static mut WEAPON: gameplay::Weapon = gameplay::Weapon::new();
+
 // ---------------------------------------------------------------- exports
 
 #[unsafe(no_mangle)]
