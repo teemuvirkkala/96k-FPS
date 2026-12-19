@@ -1,3 +1,6 @@
+mod extrusion;
+pub(super) use extrusion::Extrusion;
+
 // Sweep an elliptical profile. World strips need the seam endpoint for UVs,
 // closed weapon loops wrap the last edge directly to the first point.
 pub(super) fn profile(
@@ -33,7 +36,7 @@ const END: u8 = 0;
 const WIDTH: usize = 6;
 const VERTICES: usize = 6 * 6;
 
-struct Recipe(&'static [u8]);
+struct Recipe(&'static [u8], bool);
 
 #[rustfmt::skip]
 const FRAME: Recipe = Recipe::new(&[
@@ -60,12 +63,18 @@ impl Recipe {
             i += WIDTH;
         }
         assert!(i + 1 == bytes.len());
-        Self(bytes)
+        Self(bytes, false)
+    }
+
+    // Trim vertical edges on every box in this recipe, leaving fins alone.
+    #[allow(dead_code)]
+    const fn bevel(self) -> Self {
+        Self(self.0, true)
     }
 
     const fn vertices(&self) -> usize {
-        // No SOLID, REST or chamfer: exactly 36 vertices and no collision storage.
-        self.0.len() / WIDTH * VERTICES
+        // Four extra sides and two extra strips per cap.
+        self.0.len() / WIDTH * (VERTICES + self.1 as usize * 48)
     }
 
     fn emit(&self, mut part: impl FnMut(f32, f32, f32, f32, f32, i32)) {
@@ -86,6 +95,8 @@ const PANEL: usize = 0;
 #[rustfmt::skip]
 const PREFABS: &[Recipe] = &[
     FRAME,
+    #[cfg(test)]
+    FRAME.bevel(),
     #[cfg(test)]
     // Asymmetric pipe bracket with a narrow flange.
     Recipe::new(&[
@@ -170,7 +181,8 @@ fn emit<const TURN: u8>(
     mirror: bool,
     fins: i32,
 ) {
-    let mut part = |depth: f32, bottom: f32, dz: f32, h: f32, half: f32, mat: i32| {
+    let flags = if PREFABS[id].1 { crate::world::BV } else { 0 };
+    let mut part = |depth: f32, bottom: f32, dz: f32, h: f32, half: f32, mat: i32, flags: i32| {
         // Reflect local X, then rotate around Y. Sort before cuboid so face
         // order, winding, normals and world-space UVs stay canonical.
         let (a, b) = if mirror {
@@ -185,13 +197,13 @@ fn emit<const TURN: u8>(
             _ => (x - dz - half, x - dz + half, z + a, z + b),
         };
         let y0 = y + bottom;
-        state.cuboid(x0, y0, z0, x1, y0 + h, z1, mat, mat, mat, 0);
+        state.cuboid(x0, y0, z0, x1, y0 + h, z1, mat, mat, mat, flags);
     };
-    PREFABS[id].emit(&mut part);
+    PREFABS[id].emit(|a, b, c, d, e, m| part(a, b, c, d, e, m, flags));
     for i in 0..fins {
         let pitch = 0.52 / fins as f32;
         let bottom = 1.4 + (i as f32 + 0.3) * pitch;
-        part(0.12, bottom, 0., 0.4 * pitch, 0.39, 3);
+        part(0.12, bottom, 0., 0.4 * pitch, 0.39, 3, 0);
     }
 }
 
@@ -255,6 +267,86 @@ mod tests {
         FRAME.emit(|_, _, _, _, _, _| count += 1);
         assert_eq!(count, 5);
     }
+    #[test]
+    fn pipe_and_sleeve_match_direct_mesh() {
+        use crate::{PI, cs, sn};
+        const PIPE: Extrusion<3, 1> = Extrusion::new([[-125, 90, 15]], [-80, 80], 10, 3);
+        const SLEEVE: Extrusion<5, 1> = Extrusion::new([[-125, 90, 15, 15, 3]], [-5, 5], 10, 2);
+        let s = &mut *blank();
+        PIPE.emit(s, 0.);
+        SLEEVE.emit(s, 0.);
+        assert_eq!(s.mesh.nv, 180);
+        let actual = s.mesh.verts[..180].to_vec();
+        s.mesh.nv = 0;
+        let (x, y, r) = (-1.25, 0.9, 0.15);
+        let outer = r + 0.03;
+        for (radius, z, m) in [(r, 0.8, 3), (outer, 0.05, 2)] {
+            s.mesh.np = 0;
+            s.arc(x, y, radius, radius, PI / 2., PI * 2.5, 10, m, -1.);
+            s.sweep(-z, z, 0.);
+        }
+        let point = |radius: f32, i: usize| {
+            let a = PI / 2. + PI * 2. * i as f32 / 10.;
+            let px = x + radius * cs(a);
+            let py = y + radius * sn(a);
+            [px, py, 0.05, 0., 0., 1., px * 0.5, py * 0.5, 2.]
+        };
+        for i in 0..10 {
+            s.quad(&[point(r, i), point(outer, i), point(outer, i + 1), point(r, i + 1)]);
+        }
+        // Ordered triangles include both seam UVs, winding, normals and material.
+        assert_eq!(actual, s.mesh.verts[..s.mesh.nv]);
+        for (strip, radius, z) in [(&actual[..60], r, 0.8), (&actual[60..], outer, 0.05)] {
+            assert_eq!(strip[0][7], 0.);
+            assert!((strip[55][7] - 1.).abs() < 1e-5);
+            for v in strip {
+                assert!((v[0] - x).abs() <= radius + 1e-5);
+                assert!((v[1] - y).abs() <= radius + 1e-5);
+                assert_eq!(v[2].abs(), z);
+            }
+        }
+        assert_eq!(s.collision.nsolid, 0);
+    }
+
+    #[test]
+    fn extrusion_limits_before_writes() {
+        use std::panic::{catch_unwind, AssertUnwindSafe};
+        assert!(catch_unwind(|| Extrusion::new([[0, 0]], [0, 1], 3, 1)).is_err());
+        for (r, z, n, m) in [
+            (-1, 1, 3, 1), (0, 1, 3, 1), (1, 0, 3, 1), (1, 1, 2, 1),
+            (1, 1, 64, 1), (1, 1, 3, 6), (1, 1, 3, -1),
+        ] {
+            assert!(catch_unwind(|| Extrusion::new([[0, 0, r]], [0, z], n, m)).is_err());
+        }
+        for row in [[0, 0, 1, 1, 0], [0, 0, 1, 2, 1]] {
+            assert!(catch_unwind(|| Extrusion::new([row], [0, 1], 3, 1)).is_err());
+        }
+        assert!(catch_unwind(|| Extrusion::new([[0, 0, 1, 1, 1]; 44], [0, 1], 63, 1)).is_err());
+        let batch = Extrusion::new([[0, 0, 10, 10, 2]; 43], [-1, 1], 63, 1);
+        let s = &mut *blank();
+        let start = crate::MAX_VERTICES - batch.vertices();
+        s.mesh.nv = start + 1;
+        assert!(catch_unwind(AssertUnwindSafe(|| batch.emit(s, 0.))).is_err());
+        assert_eq!((s.mesh.nv, s.mesh.np), (start + 1, 0));
+        s.mesh.nv = start;
+        batch.emit(s, 0.);
+        assert_eq!((s.mesh.nv, s.mesh.np), (crate::MAX_VERTICES, 64));
+        s.mesh.nv = 0;
+        Extrusion::new([[0, 0, 20, 10]], [-1, 1], 3, 1).emit(s, 0.);
+        assert_eq!(s.mesh.nv, 18);
+    }
+
+    #[test]
+    fn bevel_is_scoped_to_the_selected_frame() {
+        let s = &mut *blank();
+        let frame = Placement::<0>::new(1, [0.; 3], false, 0);
+        frame.emit(s);
+        assert_eq!(s.mesh.nv, 5 * 84);
+        assert_eq!(frame.vertices(), s.mesh.nv);
+        assert_eq!(FRAME.vertices(), 180);
+        assert!(s.mesh.verts[..s.mesh.nv].iter().any(|v| v[3] != 0. && v[5] != 0.));
+    }
+
     fn blank() -> Box<crate::State> {
         // State contains only numeric fields, booleans and arrays of those.
         // Allocate on the heap because the material maps exceed the test stack.

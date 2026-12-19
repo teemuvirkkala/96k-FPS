@@ -49,11 +49,13 @@ struct Door {
 
 const MAX_VERTICES: usize = 32768;
 
+const PROFILE_POINTS: usize = 64;
+
 struct Mesh {
     verts: [[f32; VERTEX_STRIDE]; MAX_VERTICES], // position, normal, UV, material layer
     targets: [(usize, usize); TARGETS], // triangle ranges for destructible objects
     nv: usize,
-    pr: [Pt; 64],
+    pr: [Pt; PROFILE_POINTS],
     np: usize,
 }
 
@@ -125,7 +127,7 @@ static mut STATE: State = State {
             v: 0.,
             m: 0,
             start: false,
-        }; 64],
+        }; PROFILE_POINTS],
         np: 0,
     },
     collision: Collision {

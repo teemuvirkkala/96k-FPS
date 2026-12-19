@@ -261,17 +261,11 @@ impl State {
             }
         }
     }
-    // A short sleeve around an existing pipe. The pipe closes the inside;
-    // annular end faces join its radius to the larger outer profile.
-    pub(super) fn pipe_collar(&mut self, x: f32, y: f32, r: f32, z0: f32, z1: f32, m: i32) {
-        let outer = r + 0.02;
-        self.mesh.np = 0;
-        self.arc(x, y, outer, outer, PI / 2., PI * 2.5, 10, m, -1.);
-        self.sweep(z0, z1, 0.);
+    pub(super) fn annulus(&mut self, x: f32, y: f32, r: f32, outer: f32, z1: f32, m: i32, n: i32) {
         // The support closes the end at z0; cap only the exposed end.
-        for i in 0..10 {
-            let a0 = PI / 2. + PI * 2. * i as f32 / 10.;
-            let a1 = PI / 2. + PI * 2. * (i + 1) as f32 / 10.;
+        for i in 0..n {
+            let a0 = PI / 2. + PI * 2. * i as f32 / n as f32;
+            let a1 = PI / 2. + PI * 2. * (i + 1) as f32 / n as f32;
             let (c0, s0) = (cs(a0), sn(a0));
             let (c1, s1) = (cs(a1), sn(a1));
             let point = |radius: f32, c: f32, s: f32| {

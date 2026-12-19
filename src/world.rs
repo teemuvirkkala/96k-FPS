@@ -22,8 +22,16 @@ pub(super) const BAY_END: f32 = -21.;
 
 include!(concat!(env!("OUT_DIR"), "/rooms.rs"));
 
+use recipe::Extrusion;
+
+const PIPES: Extrusion<3, 6> = Extrusion::new([
+    [535, 295, 20], [535, 245, 12], [535, 350, 14],
+    [-535, 280, 16], [-535, 330, 16], [-520, 55, 18],
+], [-1200, 1200], 10, 3);
+const COLLAR: Extrusion<5, 1> = Extrusion::new([[535, 295, 20, 20, 2]], [5, 11], 10, 3);
+
 // Maximum with all targets intact, excluding the prefab batch. Checked in recipe tests.
-pub(super) const OTHER_VERTICES: usize = 11400;
+pub(super) const OTHER_VERTICES: usize = 10680 + PIPES.vertices() + 3 * COLLAR.vertices();
 
 pub(super) const LIGHT: usize = DESTROY.len();
 pub(super) const LIFT: usize = LIGHT + 5;
@@ -224,19 +232,7 @@ impl State {
         }
         self.wall_prefabs();
         // Five rack pipes clear the ribs. The return passes through the buttresses.
-        let pipes = [
-            [5.35, 2.95, 0.2],
-            [5.35, 2.45, 0.12],
-            [5.35, 3.5, 0.14],
-            [-5.35, 2.8, 0.16],
-            [-5.35, 3.3, 0.16],
-            [-5.2, 0.55, 0.18],
-        ];
-        for p in pipes {
-            self.mesh.np = 0;
-            self.arc(p[0], p[1], p[2], p[2], PI / 2., PI * 2.5, 10, 3, -1.); // v = 0 on top
-            self.sweep(-RZ, RZ, 0.);
-        }
+        PIPES.emit(self, 0.);
         for i in 0..6 {
             // pipe brackets, between the ribs
             let z = i as f32 * 4. - 10.;
@@ -244,7 +240,7 @@ impl State {
             if i & 1 == 1 {
                 // Selected supports for the large positive-X pipe. The collar
                 // sits just beyond the bracket edge, where it stays visible.
-                self.pipe_collar(5.35, 2.95, 0.2, z + 0.05, z + 0.11, 3);
+                COLLAR.emit(self, z);
                 // Paired bolt heads sit on the bracket's exposed x=5.08 face.
                 for y in [2.3, 3.65] {
                     self.cuboid(
