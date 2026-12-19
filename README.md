@@ -21,10 +21,10 @@ destroy the box and any box resting on it.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
-| JS + shaders | 18,088 | 8,216 |
+| JS + shaders | 17,900 | 8,121 |
 | wasm | 20,187 | 10,680 |
-| Payload (JS + wasm together) | 38,278 | 20,031 |
-| **dist/index.html** | | **20,794 (21.2% of the budget)** |
+| Payload (JS + wasm together) | 38,090 | 19,931 |
+| **dist/index.html** | | **20,694 (21.1% of the budget)** |
 
 For the first comparison, save the base revision's packed page outside `dist/` because it
 does not have a JSON report yet. Keep Node, rustup, npm dependencies and build options the
