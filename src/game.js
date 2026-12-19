@@ -176,21 +176,16 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     const r = Math.min(devicePixelRatio, 2);
     const w = c.clientWidth * r | 0, h = c.clientHeight * r | 0;
     if (c.width != w || c.height != h) c.width = w, c.height = h;
-    const lift = F[DOOR_HEIGHT];
     if (DIAGNOSTICS) globalThis.capture.camera(e, F, w / h);
     else e.frame(dt, input.movement, sx, sz, input.lookX, input.lookY, w / h);
-    let changed = lift != F[DOOR_HEIGHT] ? SHADOW : 0;
+    let shotCount = 0;
     const weapon = e.weapon_update(now), shot = weapon >>> 21;
     const charge = (weapon & 2047) / 1000;
     if (charge != input.charge) input.dirty = true, input.charge = charge;
     if (shot) {
       input.power = (weapon >>> 11 & 1023) / 1000;
       input.until = now + 120;
-      const count = e.shoot(input.power);
-      if (count) {
-        n = count;
-        changed |= MESH | CONTACT | SHADOW;
-      }
+      shotCount = e.shoot(input.power);
     }
     const flash = Math.max(0, (input.until - now) / 120);
     if (input.dirty || flash || charge || overlay.width != w || overlay.height != h) {
@@ -203,6 +198,12 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     // Keep the Wasm world's changes independent of the action that caused them.
     // Rust currently has a fixed 32,768-vertex backing array. Reallocate only
     // when the mesh changes so the GPU store follows its current vertex count.
+    const changes = F[WORLD_CHANGES];
+    let changed = changes & LIFT_MOVED ? SHADOW : 0;
+    if (changes & WORLD_REBUILT) {
+      n = shotCount;
+      changed |= MESH | CONTACT | SHADOW;
+    }
     if (changed & MESH) {
       if (n > 32768) throw new RangeError('mesh exceeds Wasm vertex capacity');
       gl.bindBuffer(gl.ARRAY_BUFFER, meshBuffer);

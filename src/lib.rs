@@ -261,6 +261,8 @@ pub extern "C" fn shoot(power: f32) -> usize {
         if start <= hit && hit < end {
             s.door.destroy_cargo(DESTROY[id]);
             s.rebuild();
+            s.frame.values[WORLD_CHANGES] =
+                (s.frame.values[WORLD_CHANGES] as u32 | WORLD_REBUILT as u32) as f32;
             return s.mesh.nv;
         }
     }
@@ -288,6 +290,8 @@ pub extern "C" fn frame(
     // SAFETY: single-threaded, non-reentrant wasm instance.
     let s = unsafe { &mut *(&raw mut STATE) };
     let dt = mn(dt, 0.1);
+    let old_lift = s.frame.values[DOOR_HEIGHT];
+    s.frame.values[WORLD_CHANGES] = 0.;
     if cfg!(feature = "diagnostics") {
         // Capture interprets the four input axes as an absolute pose.
         s.player.pos = [stick_x, stick_z];
@@ -363,6 +367,9 @@ pub extern "C" fn frame(
     s.frame.row(3, fx, fy, fz, -dot);
     let t = s.frame.time;
     s.frame.values[DOOR_HEIGHT] = smooth(s.door.lift) * 3.7;
+    if old_lift != s.frame.values[DOOR_HEIGHT] {
+        s.frame.values[WORLD_CHANGES] = LIFT_MOVED as f32;
+    }
     s.frame.values[DOOR_ACTION] = if !s.player.in_reach() {
         0.
     } else if s.door.opening {
