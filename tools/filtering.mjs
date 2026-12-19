@@ -8,7 +8,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {server} from './serve.mjs';
-import {install} from './capture.mjs';
+import {install, layout} from './capture.mjs';
 
 const {chromium} = createRequire(import.meta.url)('playwright');
 const out = 'dist/shots/filtering';
@@ -75,7 +75,7 @@ try {
     console.log(name);
     const page = await browser.newPage({viewport: {width: 1280, height: 720}});
     page.on('pageerror', error => console.error(name, error));
-    await page.addInitScript(install, {mode: name, side: 512, scale: 1, exportMaps: false, sampling});
+    await page.addInitScript(install, {layout, mode: name, side: 512, scale: 1, exportMaps: false, sampling});
     await page.goto(base + 'diagnostics/index.html');
     await page.waitForFunction(() => {
       const status = document.querySelector('#h').textContent;

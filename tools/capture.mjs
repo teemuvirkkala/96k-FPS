@@ -1,9 +1,17 @@
+import {readFileSync} from 'node:fs';
+import {readLayout} from './layout.mjs';
+
+// Playwright serializes install without its module scope.
+export const layout = readLayout(readFileSync(new URL('../src/layout.rs', import.meta.url), 'utf8'));
+
 // Installed by Playwright in each fresh page. All reads of the drawing
 // buffer happen synchronously in the same task as the draw.
 // `sampling` overrides the filtering of the two arrays and the detail map:
 // {detail: 'nearest' | 'linear' (texels within each mip level), detailAF,
 // arrayAF, bias}. Unset: as shipped (trilinear detail, 8x AF on the arrays).
-export function install({mode, side, scale, exportMaps, sampling}) {
+export function install({mode, side, scale, exportMaps, sampling, layout}) {
+  const {PTR_ALBEDO, PTR_NORMALS, PTR_HEIGHT, PTR_DETAIL, FRAME_EYE_START,
+    FRAME_LIGHTS_START, FRAME_LIGHTS_LEN} = layout;
   sampling ??= {
     af16: {detail: 'linear', detailAF: 16, arrayAF: 16},
     bias: {bias: -.5},
@@ -29,7 +37,8 @@ export function install({mode, side, scale, exportMaps, sampling}) {
       if (exportMaps) {
         const bytes = 10 * side * side * 4;
         const copy = (i, length) => new Uint8Array(e.memory.buffer, e.ptr(i), length).slice();
-        maps = [copy(0, bytes), copy(1, bytes), new Float32Array(copy(7, bytes).buffer), copy(5, 256 ** 2 * 4)];
+        maps = [copy(PTR_ALBEDO, bytes), copy(PTR_NORMALS, bytes),
+          new Float32Array(copy(PTR_HEIGHT, bytes).buffer), copy(PTR_DETAIL, 256 ** 2 * 4)];
       }
       return side;
     },
@@ -107,9 +116,9 @@ export function install({mode, side, scale, exportMaps, sampling}) {
     },
     camera(e, F, aspect) {
       e.frame(0, ...pose, aspect);
-      check(F[16] == Math.fround(pose[0]) && F[17] == Math.fround(1.65) &&
-          F[18] == Math.fround(pose[1]) && F[19] == 0, 'Camera mismatch');
-      lights = Array.from(F.slice(20));
+      check(F[FRAME_EYE_START] == Math.fround(pose[0]) && F[FRAME_EYE_START + 1] == Math.fround(1.65) &&
+          F[FRAME_EYE_START + 2] == Math.fround(pose[1]) && F[FRAME_EYE_START + 3] == 0, 'Camera mismatch');
+      lights = Array.from(F.slice(FRAME_LIGHTS_START, FRAME_LIGHTS_START + FRAME_LIGHTS_LEN));
     },
     ready(loop, gl, hdr) {
       const expected = {unlit: 2, roughness: 2, 'fine-only': 1, 'large-fine-only': 1, 'no-detail': 1, 'no-bloom': 1};

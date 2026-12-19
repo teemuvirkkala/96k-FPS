@@ -1,4 +1,5 @@
 // Checks dist/index.html (run `npm test`, which builds first).
+import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -42,16 +43,28 @@ test('shared layout constants fold into production JS without runtime metadata',
   assert.match(js, /new Float32Array\([^,]+,[^,]+,[A-Za-z_$][\w$]*\*9\)/);
 });
 
-test('generated mesh uses complete nine-float vertices and hits end at frame slot 64', () => {
+// Fixed selectors, slots and geometry intentionally do not follow layout.rs.
+test('production vertices encode the first buttress triangle at nine-float intervals', () => {
   const e = load(), count = e.init();
-  assert.equal(count % 3, 0, 'mesh contains complete triangles');
+  assert.equal(count % 3, 0);
   const vertices = new Float32Array(e.memory.buffer, e.ptr(2), count * 9);
-  assert.equal(vertices.length, count * 9);
+  assert.deepEqual(vertices.slice(0, 27), Float32Array.of(
+      5.65, 1, -8.3, -1, 0, 0, -4.15, 0, 2,
+      5.65, 1, -7.7, -1, 0, 0, -3.85, 0, 2,
+      5.65, 3.2, -7.7, -1, 0, 0, -3.85, 1, 2));
+});
+
+test('production shot hits the front of the closed door', () => {
+  const e = load();
+  e.init();
   const f = new Float32Array(e.memory.buffer, e.ptr(3), 65);
-  e.frame(0, 0, 0, 0, 0, 1);
+  // Strafe right from spawn for 100 ms at 4.5 m/s, then aim straight down -Z.
+  e.frame(.1, 1, 0, 0, 0, 1);
+  f.fill(NaN, 62);
   e.shoot(1);
-  assert.ok(f.slice(62, 65).every(Number.isFinite));
-  assert.equal(f.length - 1, 64);
+  for (const [axis, expected] of [.45, 1.65, -12.1].entries()) {
+    assert.ok(Math.abs(f[62 + axis] - expected) < .001, `hit axis ${axis}: ${f[62 + axis]}`);
+  }
 });
 
 test('diagnostic hooks and diagnostic wasm exports stay out of the packed game', () => {
@@ -59,7 +72,10 @@ test('diagnostic hooks and diagnostic wasm exports stay out of the packed game',
   // Parameter names can disappear while a runtime hook survives minification.
   assert.match(js, /\.shaderSource\(/);
   assert.doesNotMatch(js, /\.shader\(/);
-  assert.equal(load().texture_size, undefined);
+  const e = load();
+  assert.equal(e.texture_size, undefined);
+  assert.equal(e.ptr(7), e.ptr(6), 'production height selector falls back to contact');
+  assert.equal(e.ptr(-1), e.ptr(6), 'unknown selector falls back to contact');
 });
 
 test('generation gives the same bytes every time', () => {
@@ -243,4 +259,44 @@ test('a stack can lose its top box alone or collapse from below', () => {
   e.init();
   e.frame(0, 0, 0, aim, .22, 1);
   assert.equal(e.shoot(1), bothGone);
+});
+
+test('packed shadow pass and vertex attributes use the production ABI before and after door movement', () => {
+  const e = load(), uploads = [], strides = [];
+  let tick;
+  const noop = () => {};
+  const gl = new Proxy({
+    getProgramParameter: () => true,
+    getInternalformatParameter: () => [4],
+    getUniformLocation: (_, name) => name,
+    vertexAttribPointer: (_, size, type, normalized, stride, offset) => strides.push([size, stride, offset]),
+    uniform3fv(name, data, offset, length) {
+      assert.equal(name, 'Q');
+      uploads.push(Array.from(data.subarray(offset, offset + length)));
+    },
+  }, {get: (target, key) => target[key] ?? noop});
+  const element = () => ({
+    style: {}, after: noop, querySelector: element, getContext: () => gl,
+    clientWidth: 640, clientHeight: 360,
+  });
+  // Run the real packed loop synchronously with the production Wasm instance.
+  runInNewContext(js, {
+    document: {querySelector: element, getElementById: element, createElement: element, body: {append: noop}},
+    window: {}, navigator: {}, location: {}, devicePixelRatio: 1,
+    requestAnimationFrame: callback => { tick = callback; },
+    W: wasm, Z: html.length,
+    WebAssembly: {instantiate: () => ({then: callback => callback({instance: {exports: e}})})},
+  });
+  assert.deepEqual(strides, [[3, 36, 0], [3, 36, 12], [2, 36, 24], [1, 36, 32]]);
+  const y = Math.fround(4.38);
+  const expected = [[-3, y, -4], [3, y, -4], [-3, y, 4], [3, y, 4], [0, y, -17]];
+  tick(1);
+  assert.deepEqual(uploads.splice(0), expected);
+  for (let i = 0; i < 60; i++) e.frame(.1, 0, 1, 0, 0, 1);
+  tick(101);
+  assert.deepEqual(uploads, []);
+  e.interact();
+  tick(201);
+  assert.ok(new Float32Array(e.memory.buffer, e.ptr(3), 65)[60] > 0);
+  assert.deepEqual(uploads, expected);
 });
