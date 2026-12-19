@@ -1,6 +1,6 @@
 // Runs inside the packed page. The loader passes the wasm bytes as `W`;
 // the build replaces VS and FS with the minified shaders.
-/* global W, Z, VS, FS, SV, SF, PV, PF */
+/* global W, Z, VS, FS, SV, SF, PV, PF, DIAGNOSTICS */
 const c = document.querySelector('canvas');
 const hud = document.getElementById('h');
 // The page's size as fetched, linked to the unchanged file. Saving the page
@@ -15,6 +15,7 @@ if (!gl) throw 'WebGL2 is not available';
 
 WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   let n = e.init();
+  const side = DIAGNOSTICS ? capture.prepare(e) : 512;
   const M = e.memory.buffer;
   const F = new Float32Array(M, e.ptr(PTR_FRAME), FRAME_LEN);
 
@@ -22,7 +23,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     const p = gl.createProgram();
     [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(([t, s]) => {
       const o = gl.createShader(t);
-      gl.shaderSource(o, s);
+      gl.shaderSource(o, DIAGNOSTICS ? capture.shader(s) : s);
       gl.compileShader(o);
       gl.attachShader(p, o);
     });
@@ -55,12 +56,15 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     const T = gl.TEXTURE_2D_ARRAY;
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(T, gl.createTexture());
-    gl.texStorage3D(T, 10, i ? gl.RGBA8 : gl.SRGB8_ALPHA8, 512, 512, 10);
-    gl.texSubImage3D(T, 0, 0, 0, 0, 512, 512, 10, gl.RGBA, gl.UNSIGNED_BYTE,
-        new Uint8Array(M, e.ptr(i ? PTR_NORMALS : PTR_ALBEDO), 10 * 512 * 512 * 4));
+    gl.texStorage3D(T, DIAGNOSTICS ? Math.log2(side) + 1 : 10, i ? gl.RGBA8 : gl.SRGB8_ALPHA8,
+        DIAGNOSTICS ? side : 512, DIAGNOSTICS ? side : 512, 10);
+    gl.texSubImage3D(T, 0, 0, 0, 0, DIAGNOSTICS ? side : 512, DIAGNOSTICS ? side : 512, 10,
+        gl.RGBA, gl.UNSIGNED_BYTE,
+        new Uint8Array(M, e.ptr(i ? PTR_NORMALS : PTR_ALBEDO), 10 * (DIAGNOSTICS ? side : 512) ** 2 * 4));
     gl.generateMipmap(T);
     gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    if (af) gl.texParameterf(T, af.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
+    if (DIAGNOSTICS) capture.filter(gl, af, T);
+    else if (af) gl.texParameterf(T, af.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
     gl.uniform1i(u('AB'[i]), i);
   }
 
@@ -75,6 +79,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   image(4, 'D', PTR_DETAIL, 256, 256);
   gl.texParameteri(D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.generateMipmap(D);
+  if (DIAGNOSTICS) capture.filter(gl, af, D);
   image(5, 'C', PTR_CONTACT, 256, 512);
   gl.texParameteri(D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 
@@ -373,7 +378,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const ms = (x) => x.toFixed(1) + ' ms';
   const k = (a, b) => keys[a] || keys[b] ? 1 : 0;
   const loop = (now) => {
-    requestAnimationFrame(loop);
+    if (!DIAGNOSTICS) requestAnimationFrame(loop);
     if (menu.open) return;
     const dt = last ? (now - last) / 1000 : 0;
     if (!last) second = now;
@@ -400,7 +405,8 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     const w = c.clientWidth * r | 0, h = c.clientHeight * r | 0;
     if (c.width != w || c.height != h) c.width = w, c.height = h;
     const lift = F[DOOR_HEIGHT];
-    e.frame(dt, sx, sz, lookX, lookY, w / h);
+    if (DIAGNOSTICS) capture.camera(e, F, w / h);
+    else e.frame(dt, sx, sz, lookX, lookY, w / h);
     if (pending != null || (firing && start == null && now >= next)) {
       power = pending || 0;
       pending = null;
@@ -469,5 +475,6 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     }
     if (tq) gl.endQuery(tq.TIME_ELAPSED_EXT);
   };
-  requestAnimationFrame(loop);
+  if (DIAGNOSTICS) capture.ready(loop, gl, () => !!hdr);
+  else requestAnimationFrame(loop);
 });
