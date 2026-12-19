@@ -5,7 +5,7 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.6.0-alpha** adds a pause menu. Open it to see how the game fits into 96 KiB.
+**Version 0.6.1-alpha** clears held controls and pending shots when the game loses focus.
 
 To try the pulse rifle, aim at an orange cargo box and hold
 the secondary trigger until the amber ring closes (one second). Release to
@@ -21,10 +21,10 @@ destroy the box and any box resting on it.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
-| JS + shaders | 17,187 | 7,744 |
-| wasm | 20,190 | 10,670 |
-| Payload (JS + wasm together) | 37,380 | 19,509 |
-| **dist/index.html** | | **20,272 (20.6% of the budget)** |
+| JS + shaders | 18,088 | 8,216 |
+| wasm | 20,187 | 10,680 |
+| Payload (JS + wasm together) | 38,278 | 20,031 |
+| **dist/index.html** | | **20,794 (21.2% of the budget)** |
 
 For the first comparison, save the base revision's packed page outside `dist/` because it
 does not have a JSON report yet. Keep Node, rustup, npm dependencies and build options the
@@ -47,6 +47,13 @@ git switch <next-revision>
 npm run build
 npm run compare-size -- /tmp/96k-base-size.json
 ```
+
+For **architecture-only PRs**, aim for zero growth. Run
+`npm run compare-size -- /tmp/96k-base-size.json --architecture` and report both
+final HTML byte counts and the signed delta. Explain any increase. Above **+100 B**,
+also include the measured result of at least one optimization attempt and why the
+remaining cost is worthwhile. The warning leaves the exit code unchanged.
+The 98,304-byte build limit still applies to every PR.
 
 The comparison reports the final `index.html` byte delta and, for JSON reports, raw and
 packed component deltas. Component measurements are diagnostic and do not add up to the

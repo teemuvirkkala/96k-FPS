@@ -60,8 +60,9 @@ export function formatComparison(baseline, current) {
 
 function main() {
   const baselinePath = process.argv[2];
-  if (!baselinePath || process.argv.length > 3) {
-    console.error('Usage: npm run compare-size -- <baseline.json|baseline.html>');
+  const architecture = process.argv[3] === '--architecture';
+  if (!baselinePath || process.argv.length !== (architecture ? 4 : 3)) {
+    console.error('Usage: npm run compare-size -- <baseline.json|baseline.html> [--architecture]');
     process.exitCode = 1;
     return;
   }
@@ -69,6 +70,9 @@ function main() {
     const baseline = readBaseline(resolve(process.cwd(), baselinePath));
     const current = readCurrentReport(`${root}dist/size.json`, `${root}dist/index.html`);
     console.log(formatComparison(baseline, current));
+    if (architecture && current.htmlBytes - baseline.htmlBytes > 100) {
+      console.warn('Architecture review: growth exceeds +100 B. Explain the cost, report a measured optimization attempt and justify the remaining growth.');
+    }
   } catch (error) {
     console.error(`Cannot compare sizes: ${error.message}`);
     process.exitCode = 1;
