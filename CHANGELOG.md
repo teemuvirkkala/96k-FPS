@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.20-alpha
+
+- Remove the yellow and black hazard stripes. The deck plates now run to the base of
+  each wall in whole 2 m tiles, door frames are dark metal, and the hazard texture is no
+  longer generated (texture layer 6 stays empty).
+- 15,934 bytes of the 98,304-byte budget (-44).
+
 ## 0.3.19-alpha
 
 - Add a ladder cable tray above each row of lights, the length of the corridor: two

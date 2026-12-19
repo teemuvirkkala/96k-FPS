@@ -136,14 +136,15 @@ of nominal power. The bake uses these steady levels. When the last tube cuts
 out, its diffuser and direct light go dark together.
 
 The setting is **sci-fi**: a station or ship interior of painted panels, deck plates, ribs,
-pipes, hazard paint and light strips. Realism comes from shapes that are not boxes, from
+pipes and light strips. Realism comes from shapes that are not boxes, from
 materials that show wear, and from light that bounces. Done in 0.3.0-alpha:
 
 - **Sweeps:** a cross-section swept along z gives the vaulted corridor, its ribs and the pipes
   (`sweep()` in `src/lib.rs`). Textures run a whole number of tiles across each strip of the
   cross-section, so panel seams meet the edges.
 - **Sci-fi materials:** deck plates with a tread, wall panels with vents, riveted dark metal,
-  pipes, cargo containers, hazard stripes and light strips. Two operators were added for them:
+  pipes, cargo containers and light strips (hazard stripes on the deck edges and door frames
+  until 0.3.20-alpha, when the deck plates were run to the walls). Two operators were added for them:
   `STRIPE` (parallel lines) and `DOTS` (a regular grid).
 - **Bounce light** (Lighting, item 3).
 

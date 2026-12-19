@@ -588,18 +588,6 @@ static MATERIALS: &[u8] = &[
   ADD, 3, 3, 6, SB, 7, 7, S(-1.0), B(1.0), MUL, 3, 3, 7, METAL, 3,
   NORMAL, 4, 30, END,
 
-  // 6 hazard stripes: yellow and black paint, worn through in places
-  STRIPE, 0, 4, 1,                      // diagonal on the 0.5 m floor edge
-  SB, 1, 0, S(8.0), B(-4.0),                // r1 stripes
-  NOISE, 2, 8, 5, 111,
-  SB, 3, 2, S(6.0), B(-3.7),              // r3 worn patches
-  COLOR, 1, 22, 22, 22, 210, 165, 20,
-  PAINT, 2, 3, 110, 112, 116, 130, 132, 136,
-  NOISE, 4, 32, 3, 112, SB, 5, 4, S(0.5), B(0.6), SHADE, 5,
-  SB, 5, 3, S(0.375), B(0.4375), GLOSS, 5,  // roughness: paint .60, bare steel .25
-  METAL, 3,
-  NORMAL, 3, 8, END,
-
   // 7 light strip: LED segments in a dark housing, across the whole v range
   STRIPE, 0, 0, 1,                      // r0 0 at the edges, 1 in the middle
   SB, 1, 0, S(6.0), B(-2.4),
@@ -661,7 +649,8 @@ pub extern "C" fn init() -> i32 {
     // SAFETY: single-threaded, non-reentrant wasm instance.
     let s = unsafe { &mut *(&raw mut STATE) };
     let mut p = 0;
-    for m in 0..8 {
+    // Layer 6 (hazard stripes until 0.3.20-alpha) stays empty.
+    for m in [0, 1, 2, 3, 4, 5, 7] {
         if m == 1 {
             // Reuse the wall program for two tall plates and one full plate.
             run(s, 8, p);
@@ -1143,9 +1132,9 @@ impl State {
                 1.9,
                 4.1,
                 mx(a, e * (RZ - 0.15)),
-                6,
+                2,
                 -1,
-                6,
+                2,
                 REST,
             );
             self.cuboid(
@@ -1181,9 +1170,7 @@ impl State {
 
         // The corridor shell, counter-clockwise seen from +z, so normals point in.
         self.np = 0;
-        self.line(-FW, 0., -FW + 0.5, 0., 6);
-        self.line(-FW + 0.5, 0., FW - 0.5, 0., 0);
-        self.line(FW - 0.5, 0., FW, 0., 6);
+        self.line(-FW, 0., FW, 0., 0);
         self.line(FW, 0., RW, 1., 2);
         self.line(RW, 1., RW, 1.12, 7);
         self.upper(1, 1);
