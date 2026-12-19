@@ -21,18 +21,21 @@ out vec4 o;
 void main() {
   // Deck and wall panels (layers 0 and 1) break the 2 m repeat: each 1 m panel
   // shows one of its tile's four panels, maybe mirrored, picked by a hash of
-  // where it is, and gets its own tone plus a broad wave of light and dark.
+  // where it is. Straight walls instead follow an 8 m reinforced layout.
   // Seams stay in place.
   vec2 t1 = dFdx(U), t2 = dFdy(U), w = vec2(1), q = U, G = floor(U * 2.);
   float K = 1., layer = M;
+  bool side = M == 1. && abs(N.x) > .9999 && abs(N.y) < .0001;
+  float bay = floor(G.x * .5);
+  float slot = mod(bay, 4.);
+  bool service = floor(bay * .25) == (P.x > 0. ? 0. : -1.);
   if (M < 2.) {
     // Both walls, the vault and the end walls share coordinates: tell them apart.
     uvec2 c = uvec2(G + 64. + 128. * step(vec2(0, .001), vec2(P.x, -N.y)) + vec2(256. * step(0., N.z), 0));
-    // Straight side walls span one tile vertically. Choose a layout once
-    // per 2 m bay, then share mirror and tint across each complete plate.
-    if (M == 1. && abs(N.x) > .9999 && abs(N.y) < .0001) {
-      uint bay = (c.x >> 1) * 0x9e3779b1u + c.y / 2u * 0x85ebca6bu;
-      uint layoutId = (bay ^ (bay >> 16)) & 3u;
+    // Keep straight-wall reinforcements on the ribs' 8 m grid; hash only
+    // after merging cells so each complete plate has one mirror and tone.
+    if (side) {
+      uint layoutId = slot == 0. ? 3u : (service && slot == 1. ? 2u : 0u);
       if (layoutId >= 2u) {
         layer = 6. + float(layoutId);
         c.y &= ~1u;
@@ -44,6 +47,13 @@ void main() {
     w = vec2(i & 1u, i >> 1 & 1u) * 2. - 1.;
     // The lowest wall panels take the tile's lower row, which is dirtier.
     vec2 o = vec2(i >> 2 & 1u, abs(N.x) > .9 && P.y < 2.16 ? 1u : i >> 3 & 1u);
+    if (side) {
+      w = vec2(1., -sign(N.x));
+      if (layer == 1.) {
+        bool vent = service && slot == 2. && mod(G.x, 2.) == 0. && P.y >= 2.16;
+        o = vent ? vec2(0.) : vec2(1.);
+      }
+    }
     // Pair one ribbed plate with one hatch in each tall bay.
     if (layer == 8.) o.x = mod(G.x, 2.);
     q = (o + .5 + w * (U * 2. - G - .5)) * .5;
@@ -53,8 +63,11 @@ void main() {
       if (layer == 9.) q.x = U.x * w.x;
       q.y = U.y * w.y;
     }
-    K = (.93 + float(i >> 8 & 255u) / 1820.)
-      * (1. + .08 * sin(dot(P, vec3(.73, 1.17, .51))) * sin(dot(P, vec3(-.41, .67, 1.31))));
+    float tint = float((i >> 8) & 255u) / 127.5 - 1.;
+    float wave = sin(dot(P, vec3(.73, 1.17, .51)))
+               * sin(dot(P, vec3(-.41, .67, 1.31)));
+    K = (1. + (side ? .02 : .07) * tint)
+      * (1. + (side ? .05 : .08) * wave);
   }
   vec3 Q = vec3(q, layer);
   vec4 a = texture(A, Q), b = texture(B, Q);
@@ -82,6 +95,19 @@ void main() {
   if (M == 4. || M == 7.) micro = vec3(0);
   a.rgb *= 1. + micro.z * .85;
   a.a = clamp(a.a + micro.z * .45, 0., 1.);
+  if (side) {
+    vec2 stretch = vec2(1.73, .19);
+    float dirt = textureGrad(D, U * stretch + vec2(.13, .37),
+                             t1 * stretch, t2 * stretch).z;
+    float streak = smoothstep(.50, .78, dirt);
+    float base = 1. - smoothstep(1.12, 1.72, P.y);
+    float stripe = 1. - smoothstep(.035, .055, abs(P.y - 1.85));
+    float wear = 1. - smoothstep(.45, 1.25,
+        length(P.zy - vec2(4. * sign(P.x), 1.95)));
+    a.rgb *= mix(vec3(1.), vec3(.82, .88, .91), stripe);
+    a.rgb *= 1. - .10 * base - .05 * streak - .04 * wear;
+    a.a = max(0., a.a - .06 * base - .04 * streak - .06 * wear);
+  }
   vec3 c2 = cross(d2, n), c1 = cross(n, d1);
   vec3 t = c2 * t1.x + c1 * t2.x, s = c2 * t1.y + c1 * t2.y;
   float k = inversesqrt(max(dot(t, t), dot(s, s)));

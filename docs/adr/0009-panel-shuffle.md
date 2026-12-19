@@ -51,18 +51,24 @@ must move together.
 
 ## Amendment — straight side walls
 
-On straight side walls the 1 m grid now permits merged cells. Each 2 m bay
-selects four squares, two tall plates or one large solid plate with weights
-2:1:1. Select the layout before hashing individual plates so the tone and
-mirroring stay consistent across merged cells. The deck, vault and ends
-retain the original shuffle.
+The straight side walls follow the corridor's 8 m rib spacing, with four
+2 m bays per section. An X-braced plate starts each section; the remaining
+bays are quiet plates except in the section containing that wall's service
+assembly, where a ribbed plate and hatch occupy the next bay and an upper
+vent appears in the following bay. The corridor ends clip the first and last
+sections. This leaves 31 of 48 nominal square metres per wall as plain faces.
 
-Layers 8 and 9 reuse the wall recipe with fewer rows and columns. Keeping
-the texture scale preserves seam widths and vent pitch. The two extra layers
-cost about 5.3 MiB of GPU memory with mipmaps and add two recipe runs at startup.
+The shader derives section, bay and vent placement from the wall's integer
+cell grid. It clears cell bits before hashing merged plates so their tone and
+mirroring are shared. Hatches retain the paired rib-and-hatch texture mapping,
+while vents use the upper wall-texture row. The deck, vault and ends retain the
+original shuffle. Straight walls use ±2% per-plate tone and ±5% broad
+modulation; other surfaces keep ±7% and ±8%.
 
-Each square tile contains a bolted vent, a double frame, a recess and a
-chamfered face. Tall bays pair a ribbed plate with a handled hatch. The
-large plate has diagonal X reinforcement. The generator sculpts these
-profiles in the height field before computing normals, shading the recesses
-and exposed details in the colour map. They share the three wall layers.
+Layers 8 and 9 reuse the existing wall recipe, preserving seam widths and vent
+pitch without adding texture layers. The default face is now a shallow,
+unclipped painted plate. World-position weathering adds vertical runoff, base
+grime, a muted stripe and soft wear near each service assembly. Its detail-map
+sample uses explicit gradients, so runoff remains continuous across panel
+boundaries while retaining the seam-only `textureGrad` fallback for the panel
+arrays.

@@ -17,7 +17,7 @@ const load = () => new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).ex
 
 // SHA-256 of the generated textures, vertices, bounce light and contact map. Content changes on purpose
 // change it: update the value with the one this test prints.
-const GOLDEN = '34e3d818294c12403d57583e8f872767c39360bbc7de99a24cc6f93d33932107';
+const GOLDEN = 'f9b8b89136cdbbb2aefbec03a6b134db55c24dc33bfd9d14c3cac6e7c84ccc01';
 
 test('the page fits in 96 KiB', () => {
   assert.ok(html.length <= BUDGET, `${html.length} bytes`);
@@ -128,7 +128,7 @@ test('seven wall profiles retain their characteristic contrast', () => {
   assert.ok(red(1, 12, 12) > red(1, 17, 12)); // bolt and socket
   assert.ok(red(1, 192, 12) > red(1, 192, 18)); // second frame
   assert.ok(red(1, 64, 192) < red(1, 64, 140)); // recess
-  assert.ok(red(1, 154, 154) < red(1, 192, 192)); // clipped corner
+  assert.equal(red(1, 154, 154), red(1, 192, 192)); // quiet painted face
   assert.ok(red(8, 40, 128) > red(8, 48, 128)); // rib
   assert.ok(red(8, 220, 128) > red(8, 226, 128)); // handle
   assert.ok(red(9, 64, 64) > red(9, 96, 64)); // diagonal brace

@@ -19,10 +19,10 @@ destroy the box and any box resting on it.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
-| JS + shaders | 15,226 | 6,879 |
-| wasm | 20,220 | 10,676 |
-| Payload (JS + wasm together) | 35,449 | 18,592 |
-| **dist/index.html** | | **19,355 (19.7% of the budget)** |
+| JS + shaders | 15,936 | 7,194 |
+| wasm | 20,190 | 10,670 |
+| Payload (JS + wasm together) | 36,129 | 18,922 |
+| **dist/index.html** | | **19,685 (20.0% of the budget)** |
 
 The page shows its own size in the top-right corner, as the browser received it, and that
 text is a link that downloads the unchanged file. `curl -s <address> | wc -c` gives the same
@@ -43,9 +43,15 @@ pipes and softer on deck plates ([ADR-0014](docs/adr/0014-material-detail.md)).
 Pipe joints repeat every 2 m along the pipe.
 Both samples use trilinear filtering. The arrays add 8x anisotropic filtering
 ([ADR-0013](docs/adr/0013-texture-filtering.md)). The canvas uses up to 2 device pixels per CSS pixel.
-On the deck and walls the shader shuffles and mirrors whole
-1 m panels. Straight side walls also use pairs of ribbed and access-hatch panels (1 × 2 m) and X-braced 2 × 2 m plates
-([ADR-0009](docs/adr/0009-panel-shuffle.md)). The scene has 11,592 vertices, including the corridor’s vaulted cross-section, ribs, pipes, clamp collars, bolt heads, framed
+The shader shuffles and mirrors whole 1 m panels on the deck, vault and end
+walls. Straight side walls follow the 8 m rib spacing: each section starts
+with an X-braced plate and long plain runs lead to a ribbed plate, hatch and
+upper vent near the wall's service assembly. World-space runoff and base grime
+continue across panel seams. See
+[ADR-0009](docs/adr/0009-panel-shuffle.md) for the layout and sampling details.
+The wall textures reuse paired ribbed and access-hatch panels (1 × 2 m) and
+X-braced 2 × 2 m plates. The scene has 11,592 vertices, including the
+corridor’s vaulted cross-section, ribs, pipes, clamp collars, bolt heads, framed
 vents, hanging lights, ladder cable trays, doors and cargo. Crates and buttresses have
 chamfered vertical edges. The 32,768-vertex buffer has 21,176 slots free. Four cool corridor lights and a warm
 service bay light cast shadows that update as the door moves. The bay uses warm ambient
