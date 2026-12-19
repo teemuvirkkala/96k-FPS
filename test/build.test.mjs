@@ -20,7 +20,7 @@ const load = () => new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).ex
 
 // SHA-256 of the generated textures, vertices, bounce light and contact map. Content changes on purpose
 // change it: update the value with the one this test prints.
-const GOLDEN = 'd2036100d948f25a790bd8c9205027d32508182b39d9ff6ced84c7cd52450514';
+const GOLDEN = '8d7d3851befbdc9ae124dbb71042a34f0c1091334ad8e0a339a696b1ce6da688';
 
 test('the page fits in 96 KiB', () => {
   assert.ok(html.length <= BUDGET, `${html.length} bytes`);
@@ -56,16 +56,35 @@ test('production vertices encode the first buttress triangle at nine-float inter
       5.65, 3.2, -7.7, -1, 0, 0, -3.85, 1, 2));
 });
 
-test('all six full-length pipes clear the ribs and buttresses', () => {
+test('five pipes clear the ribs and the low return runs through the buttresses', () => {
   const e = load(), count = e.init();
   const v = new Float32Array(e.memory.buffer, e.ptr(2), count * 9);
-  let ends = 0;
+  let ends = 0, low = 0;
   for (let i = 0; i < v.length; i += 9) {
     if (v[i + 8] !== 3 || Math.abs(v[i + 2]) !== 12) continue;
+    if (v[i + 1] < 1) {
+      assert.ok(Math.abs(Math.hypot(v[i] + 5.2, v[i + 1] - .55) - .18) < .001);
+      low++;
+      continue;
+    }
     ends++;
     assert.ok(Math.abs(v[i]) < 5.57 && v[i + 1] > 2.1);
   }
-  assert.equal(ends, 6 * 10 * 6);
+  assert.equal(ends, 5 * 10 * 6);
+  assert.equal(low, 10 * 6);
+
+  // No buttress triangle may span the return's clearance at any crossing.
+  for (const z of [-8, 0, 8]) {
+    for (let i = 0; i < v.length; i += 27) {
+      if (v[i + 8] !== 2 || Math.abs(v[i + 2] - z) > .31) continue;
+      const overlaps = (j, center, half) => {
+        const a = v[i + j], b = v[i + j + 9], c = v[i + j + 18];
+        return Math.min(a, b, c) < center + half && Math.max(a, b, c) > center - half;
+      };
+      assert.ok(!(overlaps(0, -5.2, .2) && overlaps(1, .55, .2)),
+        `blocked return at z=${z}`);
+    }
+  }
 });
 
 test('production shot hits the front of the closed door', () => {
