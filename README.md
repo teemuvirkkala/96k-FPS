@@ -5,7 +5,7 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.3.20-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
+**Version 0.3.21-alpha, Phase 0:** one generated, lit sci-fi corridor to walk around in. It measures what the engine
 floor costs before any content is planned.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)

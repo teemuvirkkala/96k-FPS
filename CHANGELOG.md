@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.21-alpha
+
+- Repaint the cargo crates in a weathered, muted orange (#764A2E to #92603E, was #A04616 to
+  #C4601E), so they stay a small warm accent in the cool corridor.
+- 15,934 bytes of the 98,304-byte budget (unchanged).
+
 ## 0.3.20-alpha
 
 - Remove the yellow and black hazard stripes. The deck plates now run to the base of

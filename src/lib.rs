@@ -567,7 +567,7 @@ static MATERIALS: &[u8] = &[
   EMIT, 0, SB, 1, 0, S(0.0), B(0.5), GLOSS, 1,
   NORMAL, 0, 12, END,
 
-  // 5 cargo container: corrugated orange panel in a metal frame
+  // 5 cargo container: corrugated panel in weathered, muted orange in a metal frame
   BRICK, 0, 1, 1, 26, 2, 0, 0,         // r0 inside of the frame
   STRIPE, 1, 10, 0,                     // r1 corrugation
   NOISE, 2, 8, 5, 101,                  // r2 wear
@@ -579,7 +579,7 @@ static MATERIALS: &[u8] = &[
   NOISE, 7, 16, 4, 102, SB, 7, 7, S(4.0), B(-1.875), ADD, 6, 6, 7,
   SB, 6, 6, S(2.0), B(-2.75), SB, 6, 6, S(4.0), B(-1.5),  // r6 chips
   SB, 7, 2, S(6.0), B(-3.25), MUL, 7, 7, 6,  // r7 rust
-  COLOR, 2, 160, 70, 22, 196, 96, 30,
+  COLOR, 2, 118, 74, 46, 146, 96, 62,
   PAINT, 2, 3, 60, 62, 66, 84, 86, 90,
   SB, 5, 2, S(-1.2), B(1.5), SHADE, 5,
   PAINT, 2, 6, 100, 104, 110, 150, 154, 160,

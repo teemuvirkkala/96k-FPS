@@ -242,7 +242,8 @@ fixtures are cool white (#D6E8FF). The palette also holds warm service white (#F
 warning amber (#FF8A24), machinery cyan (#42DAD2) and emergency red (#FF3020) for later
 lights; changing a fixture's entry in `tint` recolours its pool, highlights, bounce light and
 glow together. The palette aims at about 70% neutral materials, 20% tint from the environment
-and 10% saturated accents by visible area. The glow is tinted by the colour squared so tone
+and 10% saturated accents by visible area. Since 0.3.21-alpha the cargo is a weathered, muted orange rather than
+safety orange, so it reads as a quiet warm accent instead of the brightest colour in view. The glow is tinted by the colour squared so tone
 mapping keeps saturated colours such as amber from washing out to pale yellow. The panel
 diffuser texture is neutral white.
 
