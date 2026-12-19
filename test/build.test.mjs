@@ -167,3 +167,51 @@ test('the lift door works from both sides and protects the threshold', () => {
   walk(0, 9, -1);
   assert.ok(walk(-1, 25) > -11);
 });
+
+test('only a full charge breaks cargo and clears its collision and contact', () => {
+  const e = load(), count = e.init();
+  const f = new Float32Array(e.memory.buffer, e.ptr(3), 65);
+  const contact = new Uint8Array(e.memory.buffer, e.ptr(6), 256 * 512 * 4);
+  const before = contact.slice();
+  // Walk up to the single box to the right of spawn.
+  for (let i = 0; i < 2; i++) e.frame(.1, 0, 1, 0, 0, 1);
+  for (let i = 0; i < 8; i++) e.frame(.1, 1, 0, 0, 0, 1);
+  assert.ok(Math.abs(f[16] - 2.95) < .001);
+  e.frame(0, 0, 0, Math.PI / 2, .85, 1);
+  assert.equal(e.shoot(0), 0);
+  assert.equal(e.shoot(.99), 0);
+  assert.deepEqual(contact, before);
+  const remaining = e.shoot(1);
+  assert.ok(remaining > 0 && remaining < count);
+  assert.notDeepEqual(contact, before);
+  assert.equal(e.shoot(1), 0);
+  for (let i = 0; i < 3; i++) e.frame(.1, 0, 1, 0, 0, 1);
+  assert.ok(f[16] > 4);
+});
+
+test('the moving door shields bay cargo until the aim ray clears it', () => {
+  const e = load();
+  e.init();
+  for (let i = 0; i < 45; i++) e.frame(.1, 0, 1, 0, 0, 1);
+  e.frame(0, 0, 0, .35, .15, 1);
+  assert.equal(e.shoot(1), 0);
+  e.interact();
+  for (let i = 0; i < 10; i++) e.frame(.1, 0, 0, 0, 0, 1);
+  assert.ok(e.shoot(1) > 0);
+});
+
+test('a stack can lose its top box alone or collapse from below', () => {
+  const e = load();
+  const aim = -Math.PI / 4;
+  e.init();
+  e.frame(0, 0, 0, aim, 0, 1);
+  const topGone = e.shoot(1);
+  assert.ok(topGone > 0);
+  assert.equal(e.shoot(1), 0);
+  e.frame(0, 0, 0, 0, .22, 1);
+  const bothGone = e.shoot(1);
+  assert.ok(bothGone > 0 && bothGone < topGone);
+  e.init();
+  e.frame(0, 0, 0, aim, .22, 1);
+  assert.equal(e.shoot(1), bothGone);
+});

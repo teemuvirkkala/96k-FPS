@@ -107,7 +107,9 @@ struct State {
     pl: [[f32; 6]; 48],
     contact: [Texel; CW * CH],
     pos: [f32; 2],
-    fr: [f32; 62],
+    fr: [f32; 65],
+    destroyed: u32,
+    cargo: [(usize, usize); 7], // triangle vertex ranges by crate
     nv: usize,
     nsolid: usize,
     nfeet: usize,
@@ -148,7 +150,9 @@ static mut STATE: State = State {
     pl: [[0.; 6]; 48],
     contact: [[0; 4]; CW * CH],
     pos: [0.; 2],
-    fr: [0.; 62],
+    fr: [0.; 65],
+    destroyed: 0,
+    cargo: [(0, 0); 7],
     nv: 0,
     nsolid: 0,
     nfeet: 0,
@@ -673,12 +677,8 @@ pub extern "C" fn init() -> i32 {
     s.time = 0.;
     s.lift = 0.;
     s.opening = false;
-    s.nv = 0;
-    s.nfeet = 0;
-    s.nsolid = 0;
-    s.npl = 0;
-    s.build();
-    s.bake_contact();
+    s.destroyed = 0;
+    s.rebuild();
     for b in 0..3 {
         s.prev.copy_from_slice(&s.probe);
         s.gather(b != 0);
@@ -1043,6 +1043,23 @@ impl State {
     }
 
     // Draw objects first so depth testing skips hidden shell fragments.
+    fn rebuild(&mut self) {
+        self.nv = 0;
+        self.nfeet = 0;
+        self.nsolid = 0;
+        self.npl = 0;
+        self.build();
+        self.bake_contact();
+    }
+
+    fn crate_box(&mut self, id: usize, x: f32, y: f32, z: f32, X: f32, Y: f32, Z: f32, flags: i32) {
+        let start = self.nv;
+        if self.destroyed & (1 << id) == 0 {
+            self.cuboid(x, y, z, X, Y, Z, 5, -1, 5, flags);
+        }
+        self.cargo[id] = (start, self.nv);
+    }
+
     fn service_bay(&mut self) {
         // Bulkhead, jambs and guide lights, visible from both sides.
         for side in [-1., 1.] {
@@ -1070,9 +1087,9 @@ impl State {
         self.cuboid(-0.7, 4.4, -17.35, 0.7, 4.6, -16.65, 2, 4, -1, FIT);
         self.cuboid(-2.8, 2.8, -21., 2.8, 3., -20.95, 7, 7, 7, FIT);
         let cargo = FIT | SOLID | BV;
-        self.cuboid(-3.3, 0., -20., -2., 1.3, -18.7, 5, -1, 5, cargo);
-        self.cuboid(-3.2, 1.3, -19.9, -2.1, 2.4, -18.8, 5, -1, 5, FIT | BV);
-        self.cuboid(1.6, 0., -17., 3., 1.4, -15.6, 5, -1, 5, cargo);
+        self.crate_box(0, -3.3, 0., -20., -2., 1.3, -18.7, cargo);
+        self.crate_box(1, -3.2, 1.3, -19.9, -2.1, 2.4, -18.8, FIT | BV);
+        self.crate_box(2, 1.6, 0., -17., 3., 1.4, -15.6, cargo);
     }
 
     fn build(&mut self) {
@@ -1205,10 +1222,10 @@ impl State {
         self.cuboid(-0.7, 4.25, 11.92, 0.7, 4.4, RZ, 7, 7, 7, FIT);
         self.service_bay();
         let k = FIT | SOLID | REST | BV;
-        self.cuboid(2., 0., -7., 3.2, 1.2, -5.8, 5, -1, 5, k); // cargo
-        self.cuboid(-4., 0., 6., -2.8, 1.2, 7.2, 5, -1, 5, k);
-        self.cuboid(-3.85, 1.2, 6.15, -2.95, 2.1, 7.05, 5, -1, 5, FIT | REST | BV);
-        self.cuboid(3.3, 0., 8.6, 4.3, 1., 9.6, 5, -1, 5, k);
+        self.crate_box(3, 2., 0., -7., 3.2, 1.2, -5.8, k); // cargo
+        self.crate_box(4, -4., 0., 6., -2.8, 1.2, 7.2, k);
+        self.crate_box(5, -3.85, 1.2, 6.15, -2.95, 2.1, 7.05, FIT | REST | BV);
+        self.crate_box(6, 3.3, 0., 8.6, 4.3, 1., 9.6, k);
 
         // The corridor shell, counter-clockwise seen from +z, so normals point in.
         self.np = 0;
@@ -1498,6 +1515,51 @@ impl State {
         self.fr[8 + r] = z;
         self.fr[12 + r] = w;
     }
+}
+
+// Intersect the crosshair with the same triangles the player sees. In clip
+// space the aim ray has x=y=0, so signed edge areas give barycentric weights
+// without dividing by depth (even for triangles crossing the eye plane).
+#[unsafe(no_mangle)]
+pub extern "C" fn shoot(power: f32) -> usize {
+    // SAFETY: single-threaded, non-reentrant wasm instance.
+    let s = unsafe { &mut *(&raw mut STATE) };
+    let f = &s.fr;
+    let mut nearest = 60.;
+    let mut hit = s.nv;
+    for i in (0..s.nv).step_by(3) {
+        let project = |j: usize| {
+            let v = &s.verts[i + j];
+            let y = v[1] + if v[8] == 6. { f[60] } else { 0. };
+            let row = |r: usize| f[r] * v[0] + f[r + 4] * y + f[r + 8] * v[2] + f[r + 12];
+            [row(0), row(1), row(3)]
+        };
+        let (a, b, c) = (project(0), project(1), project(2));
+        let edge = |p: Vec3, q: Vec3| p[0] * q[1] - p[1] * q[0];
+        let (u, v, w) = (edge(b, c), edge(c, a), edge(a, b));
+        if u >= 0. && v >= 0. && w >= 0. && u + v + w > 0. {
+            let depth = (u * a[2] + v * b[2] + w * c[2]) / (u + v + w);
+            if depth >= 0.05 && depth < nearest {
+                nearest = depth;
+                hit = i;
+            }
+        }
+    }
+    for j in 0..3 {
+        s.fr[62 + j] = s.fr[16 + j] + nearest * s.fr[4 * j + 3];
+    }
+    if power < 1. {
+        return 0;
+    }
+    for (id, &(start, end)) in s.cargo.iter().enumerate() {
+        if start <= hit && hit < end {
+            // A destroyed support takes the box above it with it.
+            s.destroyed |= (if id == 0 || id == 4 { 3 } else { 1 }) << id;
+            s.rebuild();
+            return s.nv;
+        }
+    }
+    0
 }
 
 #[unsafe(no_mangle)]

@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.5.0-alpha
+
+- Add a pulse rifle with single and automatic fire, a charge ring and right-side touch controls.
+- A one-second charge destroys cargo on release. The blast clears the box, its shadow,
+  its collision and any box it supported. The lift door blocks shots while closed.
+
 ## 0.4.0-alpha
 
 - Add a warm-lit service bay with cargo behind the door facing the player at spawn.
