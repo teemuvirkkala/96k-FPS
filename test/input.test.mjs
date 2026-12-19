@@ -6,13 +6,18 @@ import {createInput} from '../src/input.js';
 // keyup, pointerup, pointercancel or lostpointercapture event.
 function setup(t) {
   const elements = [];
+  let time = 0;
+  const fields = {};
   const element = () => ({
-    style: {}, cloneNode: element, querySelector: element, setPointerCapture() {},
+    children: [], append(...nodes) { this.children.push(...nodes); elements.push(...nodes); },
+    focus() {}, setAttribute(k,v) { this[k] = String(v); },
+    getBoundingClientRect() { return {left:80,right:140,top:10,bottom:54}; },
+    style: {}, cloneNode: element, querySelector: k => fields[k] ??= element(), setPointerCapture(id) { this.capture = id; },
     showModal() { this.open = true; }, close() { this.open = false; }, blur() {},
   });
   const canvas = element();
   const env = {
-    window: {}, navigator: {maxTouchPoints: 2}, innerWidth: 800,
+    window: {}, performance: {now: () => time}, localStorage: {trigger: "[false,false]"}, navigator: {maxTouchPoints: 2}, innerWidth: 800,
     document: {createElement: element, body: {append: (...nodes) => elements.push(...nodes)},
       fullscreenElement: canvas, pointerLockElement: null},
   };
@@ -24,7 +29,7 @@ function setup(t) {
   const events = [];
   const input = createInput(canvas, {weapon_event: (...event) => events.push(event)}, '0', '', '');
   const button = name => elements.find(el => el.textContent === name);
-  return {canvas, input, button, fire: button('Fire'), charge: button('Charge'), events};
+  return {canvas, input, button, fire: button('Fire\nUnified'), fields, tick: ms => time += ms, events};
 }
 
 const pointer = (pointerId, clientX = 0, clientY = 0) =>
@@ -79,32 +84,12 @@ test('pointer cancellation clears a movement stick touch', t => {
   assert.deepEqual(Object.keys(input.touches), []);
 });
 
-test('blur cancels both triggers and lets new fingers take over despite late releases', t => {
-  const {input, fire, charge, events} = setup(t);
-  fire.onpointerdown(pointer(1));
-  charge.onpointerdown(pointer(2));
-  assert.deepEqual(events.map(x => x[0]), [1, 3]);
-  input.until = 500;
-  input.power = 1;
-  input.dirty = false;
-  window.onblur();
-  window.onblur();
-  assert.deepEqual([input.until, input.power, input.dirty], [0, 0, true]);
-  fire.onpointerdown(pointer(3));
-  charge.onpointerdown(pointer(4));
-  fire.onlostpointercapture(pointer(1));
-  charge.onpointerup({...pointer(2), type: 'pointerup'});
-  assert.equal(events.at(-1)[0], 3);
-  fire.onpointerup({...pointer(3), type: 'pointerup'});
-  charge.onpointercancel(pointer(4));
-  assert.equal(events.at(-1)[0], 6);
-});
-
 test('pause and resume discard a queued charged shot and movement', t => {
-  const {input, charge, events} = setup(t);
+  const {input, fire, events, tick} = setup(t);
   window.onkeydown({code: 'KeyA'});
-  charge.onpointerdown(pointer(1));
-  charge.onpointerup({...pointer(1), type: 'pointerup'});
+  fire.onpointerdown(pointer(1));
+  tick(3000);
+  fire.onpointerup({...pointer(1), type: 'pointerup'});
   assert.deepEqual(events.map(x => x[0]), [3, 2]);
   const pause = {code: 'KeyP', preventDefault() {}};
   window.onkeydown(pause);
@@ -127,4 +112,84 @@ test('keyboard and touch toggle light and inspection, firing returns to aim', t 
   button('Inspect').onclick();
   fire.onpointerdown(pointer(9));
   assert.equal(input.inspect, false);
+});
+
+for (const ms of [0,249,250,1000,2999,3000,3500]) {
+  test('Unified release at ' + ms + ' ms', t => {
+    const {fire, tick, events, input, canvas} = setup(t);
+    canvas.onpointerdown(pointer(1,100,100));
+    fire.onpointerdown(pointer(0,600,100));
+    assert.equal(fire.capture, 0);
+    canvas.onpointerdown(pointer(2,700,200));
+    assert.equal(input.touches[2], undefined);
+    fire.onpointermove(pointer(0,350,100));
+    tick(ms);
+    fire.onpointerup(pointer(0,300,120));
+    fire.onlostpointercapture(pointer(0));
+    fire.onclick({detail:1});
+    assert.ok(input.touches[1]);
+    assert.ok(Math.abs(input.lookX + 1.8) < 1e-6);
+    assert.equal(input.lookY, .12);
+    assert.deepEqual(events.map(x => x[0]), ms < 250 ? [3,6,1,0] : [3,2]);
+    assert.equal(events.at(-1)[1], ms);
+  });
+}
+
+test('cancel target, capture loss and backgrounding discard late releases', t => {
+  const {fire, events} = setup(t);
+  fire.onpointerdown(pointer(1));
+  fire.onpointerup(pointer(1,100,20));
+  fire.onpointerdown(pointer(2));
+  fire.onlostpointercapture(pointer(2));
+  fire.onpointerdown(pointer(3));
+  document.hidden = true;
+  document.onvisibilitychange();
+  fire.onpointerup(pointer(3));
+  assert.deepEqual(events.map(x => x[0]), [3,6,3,6,3,8]);
+});
+
+test('Normal waits for release and fires once even after a long hold', t => {
+  const {fire, fields, tick, events, button} = setup(t);
+  button('II').onclick();
+  fields.select.selectedIndex = 1;
+  button('Resume').onclick();
+  fire.onpointerdown(pointer(1));
+  tick(5000);
+  assert.deepEqual(events.map(x => x[0]), [8]);
+  fire.onpointerup(pointer(1));
+  assert.deepEqual(events.map(x => x[0]), [8,1,0]);
+});
+
+test('tap controls let one pointer move and aim during a charge', t => {
+  const {input, fields, events, button, tick} = setup(t);
+  button('II').onclick();
+  fields.input.checked = true;
+  button('Resume').onclick();
+  button('Forward').onclick();
+  button('Charged').onclick();
+  button('Fire charged').onclick({detail:1});
+  button('→').onclick();
+  assert.ok(input.movement & 4);
+  assert.ok(input.lookX > 0);
+  tick(3000);
+  button('Fire charged').onclick({detail:0});
+  button('Stop').onclick();
+  assert.equal(input.movement,0);
+  assert.deepEqual(events.map(x => x[0]), [8,3,2]);
+  window.onblur();
+  assert.equal(button('Charged')['aria-pressed'], 'false');
+});
+
+test('hidden charge feedback never masks cooldown and look cannot steal Fire', t => {
+  const {canvas, fire, input, events} = setup(t);
+  canvas.onpointerdown(pointer(0,500,40));
+  fire.onpointerdown(pointer(2));
+  canvas.onpointerup(pointer(0,700,200));
+  assert.deepEqual(events, []);
+  fire.onpointerdown(pointer(1));
+  assert.equal(input.feedback(249,30,.083),0);
+  assert.equal(input.feedback(250,30,.083),.083);
+  assert.equal(input.feedback(100,0,.8),.8);
+  fire.onpointercancel(pointer(1));
+  assert.deepEqual(events.map(x => x[0]), [3,6]);
 });

@@ -1,26 +1,91 @@
 export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
-  // Input. Keyboard and mouse (pointer lock) on desktop. On touch screens the
-  // left half of the screen is a movement stick, the right half turns the view.
+  const TAP_MS = 250;
   const keys = {};
   const bindings = {KeyD: 0, ArrowRight: 0, KeyA: 1, ArrowLeft: 1,
     KeyW: 2, ArrowUp: 2, KeyS: 3, ArrowDown: 3};
-  const held = [0, 0, 0, 0];
-  const action = document.createElement('button');
-  action.style.cssText = 'position:fixed;right:7%;bottom:18%;min-width:96px;height:52px;border:1px solid #8ff;border-radius:8px;background:#10242ddd;color:white;font:bold 16px monospace;touch-action:none';
+  const held = [0, 0, 0, 0], touches = {};
+  const add = (tag, parent = document.body) => {
+    const node = document.createElement(tag);
+    parent.append(node);
+    return node;
+  };
+  const button = (name, click, parent) => {
+    const b = add('button', parent);
+    b.textContent = name;
+    b.onclick = click;
+    return b;
+  };
+  add('style').textContent = `
+    button,dialog,select,#d,.status{background:#10242d;color:#8ff;border:1px solid;font:bold 14px/1.4 monospace}
+    button,select,#d{min-width:44px;min-height:44px;border-radius:8px;box-sizing:border-box}
+    :focus-visible{outline:3px solid white;box-shadow:0 0 0 6px black}
+    button[aria-pressed=true],.armed{background:#ffbf56;color:#081820}
+    dialog{max-width:min(42ch,78vw);max-height:75vh;color:white;overflow:auto}
+    dialog::backdrop{background:#000a}
+    label{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 0}
+    input{width:24px;height:24px;accent-color:#8ff}
+    .bar button:first-child{font:bold 20px sans-serif}
+    .bar button{padding:2px 4px}
+    .pad.tap button{padding:2px;font-size:13px}
+    .pad.tap button:last-child{grid-column:span 4}
+    @media(min-width:560px){div.pad.tap{width:min(530px,95vw);grid-template-columns:repeat(7,1fr)}.pad.tap button:last-child{grid-column:span 2}}
+    .bar,.pad,.status,#fire,.stick{position:fixed}
+    .bar,.pad{display:flex;gap:6px}
+    .bar{left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top))}
+    #d{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));padding:12px 4px;font-size:12px}
+    #h{top:56px;pointer-events:none}
+    .pad{bottom:max(8px,env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left))}
+    .status:empty{border:0;padding:0}
+    .status{top:calc(54px + max(8px,env(safe-area-inset-top)));left:max(8px,env(safe-area-inset-left));padding:2px;pointer-events:none;color:#ffbf56}
+    #fire{width:clamp(74px,20vmin,88px);aspect-ratio:1;border:2px solid #8ff;border-radius:50%;right:calc(9vw + env(safe-area-inset-right));bottom:calc(12vh + env(safe-area-inset-bottom));color:white;touch-action:none;user-select:none;white-space:pre-line}
+    .stick{border:2px solid white;border-radius:50%;width:100px;height:100px;margin:-52px;background:#10242d88;pointer-events:none}
+    .stick div{margin:34px;background:#8ff;width:32px;height:32px;border-radius:50%}
+    .pad.tap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:min(288px,90vw);max-height:45vh;overflow:auto;padding:6px}
+    @media(max-width:359px){#d{font-size:11px}.bar{gap:4px}}
+    [hidden]{display:none!important}
+  `;
+  let normal = false, tap = false, seen = false;
+  try {
+    const saved = JSON.parse(localStorage.trigger);
+    if (typeof saved[0] != "boolean" || typeof saved[1] != "boolean") throw Error();
+    [normal, tap] = saved;
+    seen = true;
+  } catch {}
+  const bar = add('div'), pad = add('div'), status = add('div');
+  bar.className = 'bar';
+  status.className = 'status';
+  status.setAttribute('role', 'status');
+  const menu = add('dialog');
+  menu.setAttribute('aria-label', 'Pause');
+  menu.innerHTML = `<b>96K-FPS / PAUSED</b>
+    <label>Trigger <select><option>Unified</option><option>Normal</option></select></label>
+    Drag Fire to aim. Unified: tap for one bolt or hold 3 seconds until Ready and release (10 rounds). Early release cancels. Normal: release for one bolt after any hold. Slide to Cancel to abort.
+    <label><input type=checkbox> Tap controls</label>
+    Toggle movement or Stop. Aim in steps. Choose Single or Charged. Press Fire to charge and again at Ready to release.
+    <h2>About</h2>We count every byte in the final HTML including the loader, code and shaders. ${bytes} of 98,304 bytes.<p></p>`;
+  const mode = menu.querySelector('select'), option = menu.querySelector('input');
+  mode.selectedIndex = +normal;
+  option.checked = tap;
+  const pause = button('II', showMenu, bar);
+  pause.setAttribute('aria-label', 'Pause');
+  const action = button('', () => e.interact(), bar);
   action.hidden = true;
-  document.body.append(action);
-  // A second finger can operate the door while the first holds the stick.
-  action.onpointerdown = (ev) => {
-    if (ev.button == 0) e.interact();
-  };
-  action.onclick = (ev) => {
-    if (!ev.detail) e.interact(); // Keyboard activation of the focused button.
-  };
-  const touches = {};  // pointerId -> [x, y, start x, start y, is stick]
-  let prompt = 0;
+  const cancel = button('Cancel', () => abort(), bar);
+  cancel.hidden = true;
+  const stick = add('div'), knob = add('div', stick);
+  stick.className = 'stick';
+  stick.hidden = true;
+  // owner is a mouse button number, the draggable trigger, or the tap panel.
+  let prompt = 0, movement = 0, latched = 0, owner, start, single, relock, charged = false;
+  let notice = '', noticeUntil = 0;
+  function announce(message) {
+    notice = message;
+    noticeUntil = performance.now() + 1800;
+  }
   const input = {
-    touches, movement: 0, lookX: 0, lookY: 0,
-    light: false, inspect: false, dirty: true, until: 0, charge: 0, power: 0,
+    touches, lookX: 0, lookY: 0, ammo: 30,
+    light: false, inspect: false, dirty: true, until: 0, charge: 0,
+    get movement() { return movement | latched; },
     get paused() { return menu.open; },
     consumeLook() { input.lookX = input.lookY = 0; },
     setDoorPrompt(value) {
@@ -29,136 +94,252 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
       action.hidden = !prompt;
       action.textContent = (navigator.maxTouchPoints ? '' : '[E] ') + (prompt > 0 ? 'Open' : 'Close');
     },
+    feedback(now, ammo, value) {
+      const aiming = owner === fire && !single;
+      const charge = ammo && aiming && now - start < TAP_MS ? 0 : value;
+      const message = !ammo ? 'Cooling' : charge == 1 ? 'Ready' : charge ? 'Charging' :
+        (aiming || owner === pad) && ammo < 10 ? 'Need 10' : now < noticeUntil ? notice : '';
+      // The tap panel can cover the rifle's ammo readout in portrait.
+      const text = tap ? ammo + ' / 30' + (message ? ' · ' + message : '') : message;
+      if (status.textContent != text) status.textContent = text;
+      return charge;
+    },
   };
-  const press = (alt) => { input.inspect = false; e.weapon_event(1 | (alt ? 2 : 0), performance.now()); input.dirty = true; };
-  const release = (alt, cancel) => { e.weapon_event(cancel ? 4 | (alt ? 2 : 0) : (alt ? 2 : 0), performance.now()); input.dirty = true; };
-  // A blur can swallow both key releases and pointer cancellation.
-  const fingers = {};
-  const reset = () => {
+  const send = kind => {
+    input.dirty = true;
+    e.weapon_event(kind, performance.now());
+  };
+  const primary = () => { send(1); send(0); };
+  function abort() {
+    if (owner === pad || (owner === fire && !single)) send(6);
+    if (owner === fire) delete touches[triggerId];
+    if (owner === pad || owner === fire) owner = null;
+    cancel.hidden = true;
+    cancel.className = '';
+  }
+  const directions = ['Right','Left','Forward','Back'].map((name, i) =>
+    button(name, () => latch(latched ^ 1 << i), pad));
+  function latch(bits) {
+    latched = bits;
+    directions.forEach((b,i) => b.setAttribute('aria-pressed', !!(bits & 1 << i)));
+  }
+  button('Stop', () => latch(0), pad);
+  for (const [name,x,y] of [['←',-1,0],['→',1,0],['↑',0,-1],['↓',0,1]]) {
+    button(name, () => {
+      input.lookX += x * .06;
+      input.lookY += y * .06;
+    }, pad).setAttribute('aria-label', 'Aim ' + (x ? x < 0 ? 'left' : 'right' : y < 0 ? 'up' : 'down'));
+  }
+  const selector = button('Charged', () => {
+    abort();
+    charged = !charged;
+    selector.setAttribute('aria-pressed', charged);
+    announce(charged ? 'Charged' : 'Single');
+    fire.textContent = charged ? 'Fire charged' : 'Fire single';
+  }, pad);
+  function activate() {
+    if (owner === pad) {
+      send(2);
+      owner = null;
+      cancel.hidden = true;
+    } else if (owner == null) {
+      returnToAim();
+      if (tap && charged && input.ammo >= 10) {
+        owner = pad;
+        cancel.hidden = false;
+        send(3);
+      } else if (!tap || !charged) primary();
+      else announce('Need 10');
+    }
+  }
+  const fire = button('Fire', ev => {
+    // A physical drag was already resolved at pointerup.
+    if (tap || (!ev.detail && !ev.pointerType)) activate();
+  });
+  const tools = ['light','inspect'].map(key => button(key == 'light' ? 'Light' : 'Inspect', () => toggle(key), pad));
+  function layout() {
+    pad.className = tap ? 'pad tap' : 'pad';
+    pad.hidden = fire.hidden = !tap && !navigator.maxTouchPoints;
+    for (const b of pad.children) b.hidden = !tap && !tools.includes(b);
+    fire.id = tap ? '' : 'fire';
+    (tap ? pad : document.body).append(fire);
+    fire.textContent = tap ? 'Fire single' : 'Fire\n' + (normal ? 'Normal' : 'Unified');
+    charged = false;
+    selector.setAttribute('aria-pressed', false);
+    latch(0);
+  }
+  layout();
+  function reset() {
     for (const key in keys) keys[key] = 0;
     held.fill(0);
-    input.movement = 0;
+    movement = 0;
+    latch(0);
     for (const id in touches) delete touches[id];
-    input.lookX = input.lookY = 0;
-    fingers[false] = fingers[true] = null;
-    input.until = input.power = input.charge = 0;
-    e.weapon_event(8, performance.now());
-    input.dirty = true;
-  };
-  window.onblur = reset;
-  const pause = document.createElement('button'), menu = document.createElement('dialog');
-  const buttonStyle = 'background:#10242d;color:#8ff;border:1px solid;padding:12px 18px;font:bold 15px monospace';
-  pause.style.cssText = buttonStyle + ';position:fixed;right:8px;top:34px';
-  pause.textContent = 'Pause';
-  menu.style.cssText = 'background:#081820;color:white;border:1px solid #8ff;box-shadow:0 0 0 100vmax #0009;max-width:min(42ch,80vw);font:15px/1.5 monospace';
-  menu.innerHTML = `<b style="color:#8ff">96K-FPS / PAUSED</b>
-    <h2 style="margin:6px 0">About</h2><strong style="color:#ffae36">${bytes} of 98,304 bytes</strong>
-    <p>We count every byte in the final HTML file, up to 96 KiB. That includes the HTML, loader and compressed JavaScript, shaders and WebAssembly.</p>
-    <button style="${buttonStyle}">Resume</button>`;
-  document.body.append(pause, menu);
-  let relock = false;
-  const showMenu = () => {
+    input.consumeLook();
+    owner = null;
+    abort();
+    stick.hidden = true;
+    status.textContent = '';
+    noticeUntil = input.until = input.charge = 0;
+    charged = false;
+    selector.setAttribute('aria-pressed', false);
+    if (tap) fire.textContent = 'Fire single';
+    send(8);
+  }
+  window.onblur = window.onpagehide = reset;
+  document.onvisibilitychange = () => { if (document.hidden) reset(); };
+  function showMenu() {
     if (menu.open) return;
     reset();
     resetStats();
     if (document.pointerLockElement) document.exitPointerLock();
     menu.showModal();
-  };
-  pause.onclick = showMenu;
-  // Escape releases pointer lock before the page receives a key event.
+    mode.focus();
+  }
   document.onpointerlockchange = () => {
     if (document.pointerLockElement == c) relock = true;
     else showMenu();
   };
-  const resume = () => {
+  c.tabIndex = 0;
+  function resume() {
+    normal = mode.selectedIndex == 1;
+    tap = option.checked;
+    try { localStorage.trigger = JSON.stringify([normal,tap]); } catch {}
+    layout();
     menu.close();
-    pause.blur();
-    if (relock) {
-      relock = false;
-      c.requestPointerLock()?.catch(() => {}); // Click the view again if the browser blocks immediate relock.
-    }
-  };
-  menu.querySelector('button').onclick = resume;
+    announce(tap ? 'Tap controls' : normal ? 'Normal' : 'Unified');
+    c.focus();
+    if (relock && !tap) c.requestPointerLock()?.catch(() => {});
+    relock = false;
+  }
+  button('Resume', resume, menu);
   menu.oncancel = resume;
-  c.oncontextmenu = ev => ev.preventDefault();
-  c.onmousedown = ev => {
-    if (document.pointerLockElement == c && (ev.button == 0 || ev.button == 2)) press(ev.button == 2);
-  };
-  window.onmouseup = ev => {
-    if (document.pointerLockElement == c && (ev.button == 0 || ev.button == 2)) release(ev.button == 2);
-  };
-  const toggle = key => {
+  function returnToAim() {
+    input.inspect = false;
+    tools[1].setAttribute('aria-pressed', false);
+    input.dirty = true;
+  }
+  function toggle(key) {
     input[key] = !input[key];
     input.dirty = true;
-    if (input.inspect) e.weapon_event(8, performance.now());
-  };
-  if (navigator.maxTouchPoints) {
-    for (const key of ['light', 'inspect']) {
-      const button = action.cloneNode();
-      button.hidden = false;
-      button.style.cssText = buttonStyle + ';position:fixed;bottom:10px;left:' + (key == 'light' ? 8 : 98) + 'px';
-      button.textContent = key == 'light' ? 'Light' : 'Inspect';
-      button.onclick = () => toggle(key);
-      document.body.append(button);
+    if (input.inspect) {
+      abort();
+      owner = null;
+      send(8);
     }
-    action.style.bottom = '144px';
-    for (const alt of [false, true]) {
-      const button = action.cloneNode();
-      button.hidden = false;
-      button.style.bottom = alt ? '82px' : '20px';
-      button.style.color = alt ? hot : cyan;
-      button.style.userSelect = 'none';
-      button.textContent = alt ? 'Charge' : 'Fire';
-      button.oncontextmenu = ev => ev.preventDefault();
-      button.onpointerdown = ev => {
-        if (fingers[alt] != null || ev.button) return;
-        ev.preventDefault();
-        button.setPointerCapture(fingers[alt] = ev.pointerId);
-        press(alt);
-      };
-      button.onpointerup = button.onpointercancel = button.onlostpointercapture = ev => {
-        if (fingers[alt] != ev.pointerId) return;
-        fingers[alt] = null;
-        release(alt, ev.type != 'pointerup');
-      };
-      document.body.append(button);
-    }
+    tools.forEach((b,i) => b.setAttribute('aria-pressed', i ? input.inspect : input.light));
   }
+  c.oncontextmenu = fire.oncontextmenu = ev => ev.preventDefault();
+  c.onmousedown = ev => {
+    if (document.pointerLockElement == c && owner == null && (ev.button == 0 || ev.button == 2)) {
+      owner = ev.button;
+      returnToAim();
+      send(1 | owner);
+    }
+  };
+  window.onmouseup = ev => {
+    if (typeof owner == 'number' && owner === ev.button) {
+      send(owner);
+      owner = null;
+    }
+  };
   window.onkeydown = (ev) => {
-    if (ev.code == 'KeyP' || ev.code == 'Escape') {
+    const playing = !ev.target || ev.target == c || ev.target == document.body;
+    if (ev.code == 'Escape' || (ev.code == 'KeyP' && (menu.open || playing))) {
       ev.preventDefault();
       if (!ev.repeat) menu.open ? resume() : showMenu();
       return;
     }
-    if (menu.open) return;
+    if (menu.open || !playing) return;
     if (!ev.repeat && ev.code == 'KeyF') toggle('light');
     if (!ev.repeat && ev.code == 'KeyI') toggle('inspect');
     const bit = bindings[ev.code];
-    if (bit !== undefined && !keys[ev.code] && ++held[bit] == 1) input.movement |= 1 << bit;
+    if (bit !== undefined && !keys[ev.code] && ++held[bit] == 1) movement |= 1 << bit;
     keys[ev.code] = 1;
     if (ev.code == 'KeyE' && !ev.repeat) e.interact();
   };
   window.onkeyup = (ev) => {
     const bit = bindings[ev.code];
-    if (keys[ev.code] && bit !== undefined && --held[bit] == 0) input.movement &= ~(1 << bit);
+    if (keys[ev.code] && bit !== undefined && --held[bit] == 0) movement &= ~(1 << bit);
     keys[ev.code] = 0;
   };
   // Pointer and touch movement accumulates until the next game frame.
   window.onmousemove = (ev) => {
     if (document.pointerLockElement) input.lookX += ev.movementX * .0025, input.lookY += ev.movementY * .0025;
   };
-  c.onpointerdown = (ev) => {
-    if (ev.pointerType == 'mouse') return document.pointerLockElement || c.requestPointerLock();
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => 0);
-    touches[ev.pointerId] = [ev.clientX, ev.clientY, ev.clientX, ev.clientY, ev.clientX < innerWidth / 2];
-  };
-  c.onpointermove = (ev) => {
+  // Track roles by origin. Pointer IDs (including zero) can arrive in any order.
+  let triggerId;
+  function begin(ev, surface) {
+    if (menu.open || ev.button || surface == fire && tap) return;
+    if (surface == c && ev.pointerType == 'mouse') {
+      c.focus();
+      if (!tap && !document.pointerLockElement) c.requestPointerLock();
+      return;
+    }
+    const {pointerId:id, clientX:x, clientY:y} = ev;
+    const left = surface == c && x < innerWidth / 2;
+    if (touches[id] || Object.values(touches).some(t => t[4] == left)) return;
+    if (surface == fire) {
+      if (owner != null) return;
+      ev.preventDefault();
+      owner = fire;
+      triggerId = id;
+      single = normal;
+      start = performance.now();
+      returnToAim();
+      cancel.hidden = false;
+      // A primary down immediately queues a shot. Start only secondary here.
+      if (!single) send(3);
+    } else if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    // The screenshot tool dispatches synthetic events with no active pointer.
+    if (ev.isTrusted !== false) surface.setPointerCapture(id);
+    touches[id] = [x,y,x,y,left];
+    if (left) {
+      stick.hidden = false;
+      stick.style.left = x + 'px';
+      stick.style.top = y + 'px';
+      knob.style.transform = '';
+    }
+  }
+  function move(ev) {
     const t = touches[ev.pointerId];
     if (!t) return;
-    if (!t[4]) input.lookX += (ev.clientX - t[0]) * .006, input.lookY += (ev.clientY - t[1]) * .006;
-    t[0] = ev.clientX;
-    t[1] = ev.clientY;
-  };
-  c.onpointerup = c.onpointercancel = (ev) => delete touches[ev.pointerId];
+    const x = ev.clientX, y = ev.clientY;
+    if (t[4]) {
+      const dx = x - t[2], dy = y - t[3], k = Math.max(1, Math.hypot(dx,dy) / 50);
+      knob.style.transform = 'translate(' + dx/k + 'px,' + dy/k + 'px)';
+    } else {
+      input.lookX += (x - t[0]) * .006;
+      input.lookY += (y - t[1]) * .006;
+      if (owner == fire && triggerId == ev.pointerId) {
+        const r = cancel.getBoundingClientRect();
+        cancel.className = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? 'armed' : '';
+      }
+    }
+    t[0] = x;
+    t[1] = y;
+  }
+  function finish(ev, up) {
+    const id = ev.pointerId, t = touches[id];
+    if (!t) return;
+    if (up) move(ev);
+    delete touches[id];
+    if (t[4]) stick.hidden = true;
+    if (owner !== fire || id !== triggerId) return;
+    if (!up || cancel.className) return abort();
+    if (single || performance.now() - start < TAP_MS) {
+      if (!single) send(6);
+      primary();
+    } else send(2);
+    owner = null;
+    cancel.hidden = true;
+  }
+  for (const surface of [c,fire]) {
+    surface.onpointerdown = ev => begin(ev,surface);
+    surface.onpointermove = move;
+    surface.onpointerup = ev => finish(ev,true);
+    surface.onpointercancel = surface.onlostpointercapture = ev => finish(ev,false);
+  }
+  if (!seen && navigator.maxTouchPoints) showMenu();
   return input;
 }

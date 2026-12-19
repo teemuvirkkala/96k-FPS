@@ -147,6 +147,8 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
 
   // Device input and weapon feedback are independent modules bundled into this page.
   const {overlay, drawGun, cyan, hot} = createOverlay(c);
+  let last = 0, frames = 0, second = 0, worst = 0, gpu = 0, gpuFrames = 0;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const input = createInput(c, e, bytes, cyan, hot, () => {
     last = frames = worst = gpu = gpuFrames = 0;
   });
@@ -155,7 +157,6 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   // The idle frame loop reuses its buffers, so garbage collection cannot stall it:
   // queries are reused, uniforms are read from F at an offset.
   const tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'), queries = [], spare = [];
-  let last = 0, frames = 0, second = 0, worst = 0, gpu = 0, gpuFrames = 0;
   const MESH = 1, CONTACT = 2, SHADOW = 4;
   const loop = (now) => {
     if (!DIAGNOSTICS) requestAnimationFrame(loop);
@@ -200,19 +201,19 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       if (result >= 0 || b.distance > 60) bolts.splice(i, 1);
     }
     const weapon = e.weapon_update(now), ammo = weapon >>> 22;
-    const charge = (weapon & 2047) / 1000;
+    const charge = input.feedback(now, ammo, (weapon & 2047) / 1000);
     if (charge != input.charge || ammo != input.ammo) input.dirty = true;
     input.charge = charge;
     input.ammo = ammo;
     if (weapon & 1 << 21) {
-      input.power = (weapon >>> 11 & 1023) / 1000;
-      input.until = now + 120;
-      bolts.push({ray: F.slice(0, ray.length), power: input.power, distance: 0});
+      const power = (weapon >>> 11 & 1023) / 1000;
+      input.until = reduced.matches ? 0 : now + 120;
+      bolts.push({ray: F.slice(0, ray.length), power, distance: 0});
     }
-    const flash = Math.max(0, (input.until - now) / 120);
-    if (input.dirty || flash || overlay.width != w || overlay.height != h) {
-      drawGun(w, h, input, flash);
-      input.dirty = flash;
+    const recoil = Math.max(0, (input.until - now) / 120);
+    if (input.dirty || recoil || overlay.width != w || overlay.height != h) {
+      drawGun(w, h, input, recoil, reduced.matches);
+      input.dirty = recoil;
     }
     input.setDoorPrompt(F[DOOR_ACTION]);
     input.consumeLook();
