@@ -133,27 +133,30 @@ For fixed-camera screenshots, sampling comparisons and source maps, see
 | Pause and read About | Esc or P | Tap Pause |
 | Move | W A S D or arrow keys | Drag on the left half of the screen |
 | Look | Mouse (click to lock the pointer) | Drag on the right half |
-| Plasma bolt | Left click | Tap Fire |
-| Charge and release | Hold and release right mouse | Hold Fire in Unified until Ready and release |
+| Plasma bolt | Left click | Tap or drag Fire, then release |
+| High Power bolt | Hold right mouse for three seconds and release | Select High Power, hold Fire until Ready, then release |
 | Toggle under-barrel flashlight | F | Tap Light |
 | Inspect or return to aim | I | Tap Inspect |
-| Open or close nearby door | E | Tap Open or Close beside Pause |
+| Open or close nearby door | E | Tap Open or Close above Fire |
 
-On first use, choose a trigger in Pause. Drag Fire to aim while moving with your
-other thumb. Slide onto Cancel and lift to abort. A drag starting elsewhere on
-the right only aims, even if it crosses Fire. Touching the playfield requests
-full screen where supported.
+On touch screens, the switch near the left thumb selects Normal or High Power
+and shows the active mode.
+Normal costs one round; High Power costs ten and needs a three-second charge.
+Drag Fire to aim while moving with your other thumb. Release Normal at any time;
+hold High Power until Ready, then release. The Open or Close button appears just
+above Fire when a door is in reach. Slide onto Cancel and lift to abort. A drag
+starting elsewhere on the right only aims, even if it crosses Fire. Touching the
+playfield requests full screen where supported.
 
-- **Unified** fires once on a tap shorter than 250 ms. From 250 ms until
-  three seconds, releasing cancels. Release at Ready to spend ten rounds.
-  With fewer than ten rounds, tap for a single shot.
-- **Normal** lets you aim as long as you like. Release for one shot.
+- The desktop right mouse button still charges for three seconds; the left
+  mouse button fires one primary shot.
 - **Tap controls** also work with Tab and Enter or Space. Toggle directions,
-  press Stop to clear them and use the arrows to aim. Fire single shoots once.
-  Toggle Charged, activate Fire charged, adjust aim and activate it again at
-  Ready. Cancel discards the charge. Pause or losing focus clears held actions.
+  press Stop to clear them and use the arrows to aim. Normal fires on one Fire
+  activation. For High Power, activate Fire once to charge and again at Ready to
+  release. High Power requires ten rounds. Pause or losing focus clears held
+  actions.
 
-Pause saves the trigger and tap preference on Resume when storage is available.
+Pause saves the tap-controls preference on Resume when storage is available.
 See the [mobile control checks](docs/mobile-controls.md) for coverage and limitations.
 
 Add `?debug` to the URL to show frames per second, the average and worst frame time, and the GPU's

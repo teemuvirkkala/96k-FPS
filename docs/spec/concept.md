@@ -192,9 +192,11 @@ is counted against the 96 KiB budget. Resume returns to play.
 Pausing or losing focus clears held controls and cancels pending shots.
 Press or touch again to move or fire.
 
-Splitrail Overdrive carries 30 shots. Click or tap Fire for one cyan plasma bolt. Hold
-the right mouse button or Charge for three seconds to grow an amber ball at
-the muzzle. The rail covers spread and the cooling fins rise as the ball grows.
+Splitrail Overdrive carries 30 shots. Click Fire or use the touch Power switch to
+select a cyan standard bolt or an amber High Power bolt. A standard bolt costs one
+round. High Power costs ten and breaks cargo on impact. On desktop, hold the right
+mouse button for three seconds; on touch, select High Power and hold Fire. The
+amber ball grows at the muzzle, the rail covers spread and the cooling fins rise.
 Release at full charge to spend ten shots. Only the slower amber
 bolt breaks cargo on impact. A glowing wave vaporizes the box from the point of impact,
 leaving a small plume of steam. Shooting a lower box also vaporizes its load.
