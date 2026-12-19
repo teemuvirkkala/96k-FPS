@@ -1,8 +1,8 @@
-export function compileProgram(gl, vs, fs, diagnostics, hooks) {
+export function compileProgram(gl, vs, fs) {
   const p = gl.createProgram();
   [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(([t, s]) => {
     const o = gl.createShader(t);
-    gl.shaderSource(o, diagnostics ? hooks.shader(s) : s);
+    gl.shaderSource(o, DIAGNOSTICS ? globalThis.capture.shader(s) : s);
     gl.compileShader(o);
     gl.attachShader(p, o);
   });

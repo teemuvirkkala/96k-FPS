@@ -56,6 +56,9 @@ test('generated mesh uses complete nine-float vertices and hits end at frame slo
 
 test('diagnostic hooks and diagnostic wasm exports stay out of the packed game', () => {
   assert.doesNotMatch(js, /\bcapture\b|DIAGNOSTICS/);
+  // Parameter names can disappear while a runtime hook survives minification.
+  assert.match(js, /\.shaderSource\(/);
+  assert.doesNotMatch(js, /\.shader\(/);
   assert.equal(load().texture_size, undefined);
 });
 

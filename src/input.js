@@ -13,21 +13,35 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   action.onclick = (ev) => {
     if (!ev.detail) e.interact(); // Keyboard activation of the focused button.
   };
-  let firing = false, next = 0, start = null, pending = null, power = 0, until = 0, dirty = true;
+  const touches = {};  // pointerId -> [x, y, start x, start y, is stick]
+  let prompt = 0;
+  const input = {
+    keys, touches, lookX: 0, lookY: 0,
+    firing: false, start: null, pending: null, dirty: true,
+    next: 0, power: 0, until: 0,
+    get paused() { return menu.open; },
+    energy(now) { return Math.min(1, Math.max(0, (now - input.start) / 1000)); },
+    consumeLook() { input.lookX = input.lookY = 0; },
+    setDoorPrompt(value) {
+      if (prompt == value) return;
+      prompt = value;
+      action.hidden = !prompt;
+      action.textContent = (navigator.maxTouchPoints ? '' : '[E] ') + (prompt > 0 ? 'Open' : 'Close');
+    },
+  };
   const press = (alt) => {
-    if (alt) start = performance.now();
+    if (alt) input.start = performance.now();
     else {
-      firing = true;
-      if (start == null && pending == null) pending = 0;
+      input.firing = true;
+      if (input.start == null && input.pending == null) input.pending = 0;
     }
   };
-  const energy = now => Math.min(1, Math.max(0, (now - start) / 1000));
   const release = (alt, cancel) => {
-    if (!alt) firing = false;
-    else if (start != null) {
-      if (!cancel) pending = energy(performance.now());
-      start = null;
-      dirty = true;
+    if (!alt) input.firing = false;
+    else if (input.start != null) {
+      if (!cancel) input.pending = input.energy(performance.now());
+      input.start = null;
+      input.dirty = true;
     }
   };
   // A blur can swallow both key releases and pointer cancellation.
@@ -35,12 +49,12 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   const reset = () => {
     for (const key in keys) keys[key] = 0;
     for (const id in touches) delete touches[id];
-    lookX = lookY = 0;
+    input.lookX = input.lookY = 0;
     fingers[false] = fingers[true] = null;
-    next = power = until = 0;
-    firing = false;
-    start = pending = null;
-    dirty = true;
+    input.next = input.power = input.until = 0;
+    input.firing = false;
+    input.start = input.pending = null;
+    input.dirty = true;
   };
   window.onblur = reset;
   const pause = document.createElement('button'), menu = document.createElement('dialog');
@@ -108,7 +122,6 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
       document.body.append(button);
     }
   }
-  let prompt = 0;
   window.onkeydown = (ev) => {
     if (ev.code == 'KeyP' || ev.code == 'Escape') {
       ev.preventDefault();
@@ -121,11 +134,9 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   };
   window.onkeyup = (ev) => keys[ev.code] = 0;
   // Pointer and touch movement accumulates until the next game frame.
-  let lookX = 0, lookY = 0;
   window.onmousemove = (ev) => {
-    if (document.pointerLockElement) lookX += ev.movementX * .0025, lookY += ev.movementY * .0025;
+    if (document.pointerLockElement) input.lookX += ev.movementX * .0025, input.lookY += ev.movementY * .0025;
   };
-  const touches = {};  // pointerId -> [x, y, start x, start y, is stick]
   c.onpointerdown = (ev) => {
     if (ev.pointerType == 'mouse') return document.pointerLockElement || c.requestPointerLock();
     if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => 0);
@@ -134,31 +145,10 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   c.onpointermove = (ev) => {
     const t = touches[ev.pointerId];
     if (!t) return;
-    if (!t[4]) lookX += (ev.clientX - t[0]) * .006, lookY += (ev.clientY - t[1]) * .006;
+    if (!t[4]) input.lookX += (ev.clientX - t[0]) * .006, input.lookY += (ev.clientY - t[1]) * .006;
     t[0] = ev.clientX;
     t[1] = ev.clientY;
   };
   c.onpointerup = c.onpointercancel = (ev) => delete touches[ev.pointerId];
-
-
-  return {
-    keys, touches, action, menu,
-    get paused() { return menu.open; },
-    get lookX() { return lookX; },
-    get lookY() { return lookY; },
-    get firing() { return firing; }, set firing(value) { firing = value; },
-    get start() { return start; }, set start(value) { start = value; },
-    get pending() { return pending; }, set pending(value) { pending = value; },
-    get next() { return next; }, set next(value) { next = value; },
-    get power() { return power; }, set power(value) { power = value; },
-    get until() { return until; }, set until(value) { until = value; },
-    get dirty() { return dirty; }, set dirty(value) { dirty = value; },
-    energy, consumeLook() { lookX = lookY = 0; },
-    setDoorPrompt(value) {
-      if (prompt == value) return;
-      prompt = value;
-      action.hidden = !prompt;
-      action.textContent = (navigator.maxTouchPoints ? '' : '[E] ') + (prompt > 0 ? 'Open' : 'Close');
-    },
-  };
+  return input;
 }

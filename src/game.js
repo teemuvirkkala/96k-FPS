@@ -18,12 +18,12 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const M = e.memory.buffer;
   const F = new Float32Array(M, e.ptr(PTR_FRAME), FRAME_LEN);
 
-  const Q = compileProgram(gl, SV, SF, DIAGNOSTICS, DIAGNOSTICS ? globalThis.capture : null), uQ = gl.getUniformLocation(Q, 'Q');
-  const P = compileProgram(gl, VS, FS, DIAGNOSTICS, DIAGNOSTICS ? globalThis.capture : null);
+  const Q = compileProgram(gl, SV, SF), uQ = gl.getUniformLocation(Q, 'Q');
+  const P = compileProgram(gl, VS, FS);
   gl.useProgram(P);
   const u = (s) => gl.getUniformLocation(P, s);
   const impact = u('J'), uV = u('V'), uE = u('E'), uL = u('L'), uH = u('H'), qH = gl.getUniformLocation(Q, 'H');
-  const O = compileProgram(gl, PV, PF, DIAGNOSTICS, DIAGNOSTICS ? globalThis.capture : null), uT = gl.getUniformLocation(O, 'T'), uB = gl.getUniformLocation(O, 'B'),
+  const O = compileProgram(gl, PV, PF), uT = gl.getUniformLocation(O, 'T'), uB = gl.getUniformLocation(O, 'B'),
       uK = gl.getUniformLocation(O, 'K');
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
