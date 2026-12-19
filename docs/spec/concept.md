@@ -296,6 +296,8 @@ sit between the frame and a recessed plate. These cuboids cast shadows and use t
 usual 2 m texture scale. They sit above the strip, outside the deck, so they add
 no collision rectangles or floor contacts. The frames share a 31-byte
 [mesh recipe](../adr/0018-mesh-recipes.md) while the fin count varies by placement.
+The [prefab placements](../adr/0019-mesh-prefabs.md) expand during every rebuild,
+including after cargo destruction.
 
 In 0.3.19-alpha a ladder cable tray runs above each row of lights at x = ±3 m, from end
 wall to end wall, bringing the corridor to 10,626 vertices. Each is 80 cm wide between

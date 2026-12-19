@@ -20,6 +20,7 @@ A glowing edge spreads from the hit, vaporizing the box and its load as a small 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
 - Decisions: [docs/adr/](docs/adr/README.md)
 - [Authoring a mesh recipe](docs/adr/0018-mesh-recipes.md#authoring-a-wall-asset)
+- [Adding and placing a mesh prefab](docs/adr/0019-mesh-prefabs.md#place-a-prefab-twice)
 
 ## Size
 
@@ -29,9 +30,9 @@ A glowing edge spreads from the hit, vaporizing the box and its load as a small 
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
 | JS + shaders | 43,891 | 19,151 |
-| wasm | 22,201 | 11,690 |
-| Payload (JS + wasm together) | 66,095 | 32,430 |
-| **dist/index.html** | | **33,193 (33.8% of the budget)** |
+| wasm | 22,259 | 11,724 |
+| Payload (JS + wasm together) | 66,153 | 32,466 |
+| **dist/index.html** | | **33,229 (33.8% of the budget)** |
 
 For the first comparison, save the base revision's packed page outside `dist/` because it
 does not have a JSON report yet. Keep Node, rustup, npm dependencies and build options the
