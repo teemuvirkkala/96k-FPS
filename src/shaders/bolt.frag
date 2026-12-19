@@ -4,6 +4,10 @@ in vec2 uv;
 uniform float W;
 out vec4 o;
 void main(){
+  if (W > 1.) {
+    o = vec4(vec3(.48,.82,1.) * uv.x, 1.);
+    return;
+  }
   float r = length(uv);
   if (r > 1.) discard;
   // Negative power encodes the age of a steam puff.

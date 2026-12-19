@@ -317,11 +317,11 @@ fn trace(f: &[f32], power: f32, start: f32, end: f32) -> i32 {
                     frame[origin + 1] = frame[HIT_Y] - if id == LIFT { frame[DOOR_HEIGHT] } else { 0. };
                 }
                 frame[DOOR_DAMAGE + door] += 1.;
+                if id == LIFT {
+                    frame[DOOR_ACTION] = 0.;
+                }
                 if frame[DOOR_DAMAGE + door] < 3. {
                     return 0;
-                }
-                if id == LIFT {
-                    s.frame.values[DOOR_ACTION] = 0.;
                 }
             }
             // Keep the removed triangles after the rebuilt mesh for the dissolve.
@@ -342,10 +342,16 @@ fn trace(f: &[f32], power: f32, start: f32, end: f32) -> i32 {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn broken_lights() -> u32 {
+    // SAFETY: single-threaded, non-reentrant wasm instance.
+    unsafe { (*(&raw const STATE)).broken }
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn interact() {
     // SAFETY: single-threaded, non-reentrant wasm instance.
     let s = unsafe { &mut *(&raw mut STATE) };
-    if s.destroyed & (1 << LIFT) == 0 {
+    if s.frame.values[DOOR_DAMAGE] == 0. {
         s.door.interact(&s.player);
     }
 }
@@ -390,7 +396,7 @@ pub extern "C" fn frame(
         let k = 4.5 * dt / if l > 1. { sqr(l) } else { 1. };
         // Reverse if someone enters the closing door's travel.
         let lift_present = s.destroyed & (1 << LIFT) == 0;
-        if lift_present {
+        if s.frame.values[DOOR_DAMAGE] == 0. {
             s.door.advance(&s.player, dt);
         }
         s.player.move_axis(
@@ -443,11 +449,11 @@ pub extern "C" fn frame(
     s.frame.row(2, -fx * A, -fy * A, -fz * A, dot * A + Bz);
     s.frame.row(3, fx, fy, fz, -dot);
     let t = s.frame.time;
-    s.frame.values[DOOR_HEIGHT] = smooth(s.door.lift) * 3.7;
+    s.frame.values[DOOR_HEIGHT] = smooth(s.door.lift) * 3.94;
     if old_lift != s.frame.values[DOOR_HEIGHT] {
         s.frame.values[WORLD_CHANGES] = LIFT_MOVED as f32;
     }
-    s.frame.values[DOOR_ACTION] = if s.destroyed & (1 << LIFT) != 0 || !s.player.in_reach() {
+    s.frame.values[DOOR_ACTION] = if s.frame.values[DOOR_DAMAGE] > 0. || !s.player.in_reach() {
         0.
     } else if s.door.opening {
         -1.

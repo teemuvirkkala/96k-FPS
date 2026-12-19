@@ -31,7 +31,8 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const plasma = compileProgram(gl, BV, BF);
   const pw = gl.getUniformLocation(plasma, 'W'), pv = gl.getUniformLocation(plasma, 'V'), pg = gl.getUniformLocation(plasma, 'G'),
       pr = gl.getUniformLocation(plasma, 'R');
-  const vapor = u('Z');
+  const vapor = u('Z'), broken = u('brokenMask'), glass = [];
+  let mask = 0;
   let age = 1, removed = 0, x, y, z;
   let hitUntil = 0, hitPower = 0;
 
@@ -189,6 +190,8 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     if (DIAGNOSTICS) globalThis.capture.camera(e, F, w / h);
     else e.frame(dt, input.movement, sx, sz, input.lookX, input.lookY, w / h);
     age += dt;
+    for (const g of glass) g.age += dt;
+    while (glass.length && glass[0].age >= 4) glass.shift();
     let shotCount = 0;
     // Advance existing bolts before launching another. Do not move on resume.
     for (let i = bolts.length - 1; i >= 0; i--) {
@@ -198,6 +201,12 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       ray.set(b.ray);
       const result = e.advance(b.power, start, b.distance);
       if (result >= 0) {
+        const next = e.broken_lights();
+        if (next != mask) {
+          const i = 31 - Math.clz32(next ^ mask);
+          glass.push({age: 0, pos: FRAME_LIGHTS_START + i * FRAME_ROW_STRIDE});
+          mask = next;
+        }
         if (result) {
           removed = (shotCount || n) - result;
           shotCount = result;
@@ -287,6 +296,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     const on = input.light && !input.inspect;
     gl.uniform3f(lamp, on ? F[3] : 0, on ? F[7] : 0, on ? F[11] : 0);
     gl.uniform4fv(origins, F, DOOR_ORIGINS, 4);
+    gl.uniform1i(broken, mask);
     gl.uniform2f(damage, F[DOOR_DAMAGE], F[DOOR_DAMAGE + 1]);
     gl.uniform1f(uH, F[DOOR_HEIGHT]);
     gl.drawArrays(gl.TRIANGLES, 0, n);
@@ -296,7 +306,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       gl.drawArrays(gl.TRIANGLES, n, removed);
       gl.uniform4f(vapor, 0, 0, 0, 0);
     }
-    if (bolts.length || age < 1) {
+    if (bolts.length || age < 1 || glass.length) {
       gl.useProgram(plasma);
       gl.uniformMatrix4fv(pv, false, F, FRAME_VIEW_START, FRAME_VIEW_LEN);
       const scale = 1.43 * Math.min(w, h);
@@ -310,6 +320,15 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
         gl.uniform1f(pw, b.power);
         gl.uniform4f(pg, point(0), point(1), point(2), boltRadius(b.power, d));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      if (glass.length) {
+        gl.disable(gl.CULL_FACE);
+        gl.uniform1f(pw, 2);
+        for (const {age, pos} of glass) {
+          gl.uniform4f(pg, F[pos], F[pos+1], F[pos+2], age);
+          gl.drawArrays(gl.TRIANGLES, 0, 18 * 3);
+        }
+        gl.enable(gl.CULL_FACE);
       }
       // Stagger a few soft steam puffs at the original impact.
       for (let i = 0; i < 5; i++) {

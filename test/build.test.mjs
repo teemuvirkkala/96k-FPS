@@ -20,7 +20,7 @@ const load = () => new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).ex
 
 // SHA-256 of the generated textures, vertices, bounce light and contact map. Content changes on purpose
 // change it: update the value with the one this test prints.
-const GOLDEN = '7f5d561eaa954566548da000683a6c29cbd46397cbbf2165b4e1dab2b261f42d';
+const GOLDEN = 'd2036100d948f25a790bd8c9205027d32508182b39d9ff6ced84c7cd52450514';
 
 test('the page fits in 96 KiB', () => {
   assert.ok(html.length <= BUDGET, `${html.length} bytes`);
@@ -219,12 +219,12 @@ test('the lift door works from both sides and protects the threshold', () => {
   e.interact();
   assert.ok(walk(1, 3) > -12);
   assert.equal(f[65], 1);
-  assert.ok(f[60] > 0 && f[60] < 1.65);
+  assert.ok(f[60] > 0 && f[60] < 1.7);
   assert.ok(walk(1, 1) < -12);
   assert.equal(f[61], 0);
   e.interact(); // Standing under the door.
   walk(0, 8);
-  assert.ok(f[60] > 3.6);
+  assert.ok(f[60] > 3.7);
   walk(1, 3);
   assert.equal(f[61], -1);
   e.interact();
@@ -270,7 +270,7 @@ test('the moving door shields bay cargo until the aim ray clears it', () => {
   e.init();
   for (let i = 0; i < 45; i++) e.frame(.1, 0, 0, 1, 0, 0, 1);
   e.frame(0, 0, 0, 0, .35, .15, 1);
-  assert.equal(e.shoot(1), 0);
+  assert.equal(e.shoot(0), 0);
   e.interact();
   for (let i = 0; i < 10; i++) e.frame(.1, 0, 0, 0, 0, 0, 1);
   assert.ok(e.shoot(1) > 0);
@@ -495,6 +495,7 @@ test('normal fire disables a fixture and high power removes its housing', () => 
   assert.ok(f[51] > 0);
   assert.equal(e.shoot(0), 0);
   assert.equal(f[51], 0);
+  assert.equal(e.broken_lights(), 4);
   e.frame(.1, 0, 0, 0, 0, 0, 1);
   assert.equal(f[51], 0);
   assert.equal(e.aim_distance(), distance);
@@ -520,7 +521,11 @@ test('three charged hits remove the lift, its collision and its prompt', () => {
     assert.equal(e.shoot(1), 0);
     assert.equal(f[66], stage);
     assert.deepEqual(f.slice(68, 70), f.slice(62, 64));
-    assert.equal(f[61], 1);
+    assert.equal(f[61], 0);
+    e.interact();
+    for (let i = 0; i < 10; i++) walk();
+    assert.equal(f[60], 0);
+    assert.equal(f[61], 0);
     assert.ok(Math.abs(f[64] + 12.1) < .001);
   }
   assert.equal(e.shoot(1), count - 36);

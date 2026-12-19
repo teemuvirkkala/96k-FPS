@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.0-alpha
+
+- Show shattered diffusers and falling glass when a ceiling light breaks.
+- Jam the lift and hide its controls when its indicators turn red.
+- Retract the lift into a recessed slot above the doorway.
+
 ## 0.8.0-alpha
 
 - Break ceiling lights with one Normal shot or vaporize them with one High Power shot.
