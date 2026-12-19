@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {boltRadius, recoilAt} from '../src/bolt.js';
+import {boltRadius, recoilAt, spreadAt} from '../src/bolt.js';
 
 const module = new WebAssembly.Module(readFileSync(new URL('../dist/game.wasm', import.meta.url)));
 function setup() {
@@ -118,4 +118,18 @@ test('charged shots kick harder and take longer to settle', () => {
   }
   assert.equal(recoilAt(120, 0), 0);
   assert.ok(recoilAt(120, 1) > 0);
+});
+
+test('motion uses absolute timestamps and keeps rail feedback under reduced motion', () => {
+  for (const fps of [30, 60, 144]) {
+    for (let frame = 0; frame < fps; frame++) {
+      const ms = frame * 1000 / fps;
+      recoilAt(ms, 1);
+      spreadAt(ms / 3000);
+    }
+    assert.equal(recoilAt(45, 0), 6.5 / 16);
+    assert.equal(recoilAt(140, 1), 1);
+    assert.equal(recoilAt(45, 0, true), 0);
+    assert.deepEqual([0,.25,.5,.75,1].map(spreadAt), [0,.125,.5,.875,1]);
+  }
 });

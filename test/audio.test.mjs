@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createAudio} from '../src/audio.js';
+
+const wasm = new WebAssembly.Module(readFileSync(new URL('../dist/game.wasm', import.meta.url)));
+const instance = () => new WebAssembly.Instance(wasm).exports;
+
+test('mono cues are deterministic, bounded and silent at both ends', () => {
+  const e = instance();
+  const pcm = id => new Float32Array(e.memory.buffer, e.synth(id), e.cue_len(id)).slice();
+  for (const [id, ms] of [180,3000,540].entries()) {
+    const data = pcm(id);
+    assert.equal(data.length, ms * 16);
+    assert.ok(data[0] == 0 && data.at(-1) == 0);
+    assert.ok(data.every(x => Number.isFinite(x) && Math.abs(x) <= 1));
+    assert.ok(data.some(x => Math.abs(x) > .05));
+    pcm((id+1)%3);
+    assert.deepEqual(data, pcm(id));
+  }
+});
+
+test('accepted edges play once, fade on interruption and cap overlap', t => {
+  const e = instance(), audio = createAudio(e), starts = [];
+  let active = 0, peak = 0, copies = 0, fades = 0;
+  t.after(() => delete globalThis.AudioContext);
+  globalThis.AudioContext = class {
+    state = 'running';
+    currentTime = 0;
+    createBuffer(_, n) { return {n, copyToChannel() { copies++; }}; }
+    createGain() {
+      return {connect() {}, gain: {setValueAtTime() {}, linearRampToValueAtTime() { fades++; }}};
+    }
+    createBufferSource() {
+      return {
+        connect(g) { return g; },
+        start() { starts.push(this.buffer.n); peak = Math.max(peak, ++active); },
+        stop(at) { if (!at) active--; },
+      };
+    }
+  };
+  const edge = (kind, ms) => audio.trigger(kind, e.weapon_event(kind, ms));
+  const frame = ms => {
+    const w = e.weapon_update(ms);
+    if (w & 1 << 21) audio.shot(w >>> 11 & 1023);
+  };
+  edge(3,0); edge(3,1); edge(2,100);
+  edge(3,200); edge(6,250);
+  edge(3,300); edge(8,400);
+  assert.equal(fades, 3);
+  edge(3,500); frame(3500); frame(3600); edge(2,3700); frame(3700); frame(3800);
+  assert.deepEqual(starts, [48000,48000,48000,48000,8640]);
+  for (let ms = 4000; ms < 4030; ms++) {
+    edge(1,ms); frame(ms); frame(ms);
+  }
+  assert.equal(starts.length, 25);
+  assert.equal(peak, 4);
+  assert.equal(copies, 3);
+  audio.toggle(); frame(8000); edge(1,8001); frame(8001); audio.toggle();
+  assert.equal(starts.length, 25);
+});
+
+test('unavailable or blocked audio drops cues', t => {
+  t.after(() => delete globalThis.AudioContext);
+  const a = createAudio(instance());
+  a.trigger(3,true);
+  let sources = 0;
+  globalThis.AudioContext = class {
+    state = 'suspended';
+    resume() { return Promise.reject(); }
+    createBuffer() { return {copyToChannel() {}}; }
+    createBufferSource() { sources++; }
+  };
+  a.trigger(3,true); a.shot(1); a.trigger(8);
+  assert.equal(sources, 0);
+});

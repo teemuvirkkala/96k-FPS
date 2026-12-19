@@ -24,6 +24,7 @@
 | [ADR-0020](0020-room-sections.md) | Compile room sections to direct Rust calls | Accepted |
 | [ADR-0021](0021-wall-relief.md) | Compose wall relief before generating normals | Accepted |
 | [ADR-0022](0022-shared-profiles.md) | Share elliptical profiles between world and rifle meshes | Accepted |
+| [ADR-0023](0023-weapon-recipes.md) | Sample weapon tracks and synthesize finite cues | Accepted |
 
 Add a new file `NNNN-short-name.md` for each decision and a row here. Supersede a
 decision with a new one instead of rewriting it.

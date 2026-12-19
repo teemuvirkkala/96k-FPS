@@ -1,3 +1,4 @@
+import {spreadAt} from './bolt.js';
 /* global GV, GF, PV, GP, RING_STRIDE */
 import {compileProgram} from './render.js';
 export function createOverlay(c, e) {
@@ -385,7 +386,7 @@ export function createOverlay(c, e) {
     gl.uniform4f(view, a, b, 0, D);
     gl.uniform4f(projection, X, Y, (2 * scale * F) / w, (2 * scale * F) / h);
     const q = ammo ? charge : 0;
-    gl.uniform1f(energy, q);
+    gl.uniform1f(energy, spreadAt(q));
     gl.uniform1f(lamp, +light);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, count);

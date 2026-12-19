@@ -1,4 +1,6 @@
+import {createAudio} from './audio.js';
 export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
+  const audio = createAudio(e);
   const TAP_MS = 250;
   const keys = {};
   const bindings = {KeyD: 0, ArrowRight: 0, KeyA: 1, ArrowLeft: 1,
@@ -72,6 +74,8 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
     <h2>About</h2>We count every byte in the final HTML including the loader, code and shaders. ${bytes} of 98,304 bytes.<p></p>`;
   const option = menu.querySelector('input');
   option.checked = tap;
+  const mute = button('Mute sound', () => mute.setAttribute('aria-pressed', audio.toggle()), menu);
+  mute.setAttribute('aria-pressed', false);
   const pause = button('II', showMenu, bar);
   pause.setAttribute('aria-label', 'Pause');
   const action = button('', () => e.interact(), navigator.maxTouchPoints ? document.body : bar);
@@ -111,7 +115,7 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   }
   rotate.onclick = landscape;
   const input = {
-    touches, lookX: 0, lookY: 0, ammo: 30,
+    audio, touches, lookX: 0, lookY: 0, ammo: 30,
     light: false, inspect: false, dirty: true, kickPower: 0, firedAt: -Infinity, charge: 0,
     get movement() { return movement | latched; },
     get paused() { return menu.open || !rotate.hidden; },
@@ -135,7 +139,7 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   };
   const send = kind => {
     input.dirty = true;
-    e.weapon_event(kind, performance.now());
+    audio.trigger(kind, e.weapon_event(kind, performance.now()));
   };
   function abort() {
     if (tapCharging || owner === fire && powerAtStart) send(6);
@@ -267,6 +271,7 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   };
   c.tabIndex = 0;
   function resume() {
+    audio.unlock();
     landscape();
     tap = option.checked;
     try { localStorage.trigger = JSON.stringify([tap]); } catch {}
@@ -337,6 +342,7 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   function begin(ev, surface) {
     if (input.paused || ev.button || surface == fire && tap) return;
     if (surface == c && ev.pointerType == 'mouse') {
+      audio.unlock();
       c.focus();
       if (!tap && !document.pointerLockElement) c.requestPointerLock();
       return;

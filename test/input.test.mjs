@@ -217,3 +217,16 @@ test('door and cancel accept a second finger without a synthesized click', t => 
   button('Reload').onpointerdown(pointer(3));
   assert.deepEqual(events.map(x => x[0]), ['door','door',3,6,16]);
 });
+
+test('pause menu exposes a keyboard-operable mute toggle across resumes', t => {
+  const {button} = setup(t);
+  const mute = button('Mute sound');
+  assert.equal(mute['aria-pressed'], 'false');
+  button('II').onclick();
+  mute.onclick();
+  button('Resume').onclick();
+  button('II').onclick();
+  assert.equal(mute['aria-pressed'], 'true');
+  mute.onclick();
+  assert.equal(mute['aria-pressed'], 'false');
+});

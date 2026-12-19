@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.10.0-alpha
+
+- Animate rifle recoil and rail spread from timed tracks.
+- Synthesize firing and charging sounds. Toggle Mute sound in the pause menu.
+
 ## 0.9.0-alpha
 
 - Show shattered diffusers and falling glass when a ceiling light breaks.

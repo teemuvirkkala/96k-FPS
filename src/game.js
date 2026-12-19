@@ -228,10 +228,11 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     const fired = weapon & 1 << 21;
     const power = (weapon >>> 11 & 1023) / 1000;
     if (fired) {
+      input.audio.shot(power);
       input.kickPower = power;
       input.firedAt = reduced.matches ? -Infinity : now;
     }
-    const recoil = recoilAt(now - input.firedAt, input.kickPower);
+    const recoil = recoilAt(now - input.firedAt, input.kickPower, reduced.matches);
     // At READY the charge stops changing, but the arcs and sparks still move.
     const animateOrb = ammo && charge && !input.inspect && !reduced.matches;
     if (fired || input.dirty || recoil || animateOrb || overlay.width != w || overlay.height != h) {

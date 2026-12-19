@@ -85,9 +85,14 @@ impl Weapon {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn weapon_event(kind: u32, at: f32) {
+pub extern "C" fn weapon_event(kind: u32, at: f32) -> bool {
     // SAFETY: the single-threaded wasm instance serializes JS event calls.
-    unsafe { (&mut *(&raw mut WEAPON)).event(kind, at) }
+    unsafe {
+        let weapon = &mut *(&raw mut WEAPON);
+        let before = weapon.charging;
+        weapon.event(kind, at);
+        !before && weapon.charging
+    }
 }
 
 #[unsafe(no_mangle)]
