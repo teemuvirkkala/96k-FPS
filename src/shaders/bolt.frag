@@ -6,6 +6,11 @@ out vec4 o;
 void main(){
   float r = length(uv);
   if (r > 1.) discard;
+  // Negative power encodes the age of a steam puff.
+  if (W < 0.) {
+    o = vec4(vec3(.32, .39, .44) * (-4. * W * (1. + W)) * (1. - smoothstep(0., 1., r)), 1.);
+    return;
+  }
   vec3 c = W > .5 ? vec3(1.,.35,.03) : vec3(.03,.78,1.);
   o = vec4((c * 2. + vec3(1. - smoothstep(.08,.27,r))) * (1. - smoothstep(.2,1.,r)),1.);
 }

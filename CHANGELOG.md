@@ -2,6 +2,10 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.1-alpha
+
+- Vaporize cargo from the charged bolt's impact point with a glowing edge and rising steam.
+
 ## 0.7.0-alpha
 
 - Replace the pulse rifle with Splitrail Overdrive. Standard and charged plasma bolts travel through the room before impact.

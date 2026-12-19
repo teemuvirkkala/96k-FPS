@@ -266,22 +266,31 @@ test('the moving door shields bay cargo until the aim ray clears it', () => {
 test('a stack can lose its top box alone or collapse from below', () => {
   const e = load();
   const aim = -Math.PI / 4;
-  e.init();
+  const count = e.init();
+  const mesh = new Float32Array(e.memory.buffer, e.ptr(2), count * 9);
+  const heights = (from, to) => {
+    const ys = mesh.subarray(from * 9, to * 9).filter((_, i) => i % 9 === 1);
+    return [Math.min(...ys), Math.max(...ys)];
+  };
   e.frame(0, 0, 0, 0, aim, 0, 1);
   const topGone = e.shoot(1);
   assert.ok(topGone > 0);
+  assert.deepEqual(heights(topGone, count), [Math.fround(1.2), Math.fround(2.1)]);
   assert.equal(e.shoot(1), 0);
   e.frame(0, 0, 0, 0, 0, .22, 1);
   const bothGone = e.shoot(1);
   assert.ok(bothGone > 0 && bothGone < topGone);
+  assert.deepEqual(heights(bothGone, topGone), [0, Math.fround(1.2)]);
   e.init();
   e.frame(0, 0, 0, 0, aim, .22, 1);
   assert.equal(e.shoot(1), bothGone);
+  assert.deepEqual(heights(bothGone, count), [0, Math.fround(2.1)], 'both boxes survive in the dissolve range');
 });
 
 test('packed shadow pass and vertex attributes use the production ABI before and after door movement', () => {
   const e = load(), uploads = [], strides = [];
   let meshUploads = 0, contactUploads = 0;
+  let dissolves = 0, steam = 0;
   const location = {hash: '', search: ''};
   let tick;
   const noop = () => {};
@@ -289,6 +298,12 @@ test('packed shadow pass and vertex attributes use the production ABI before and
     getProgramParameter: () => true,
     getInternalformatParameter: () => [4],
     getUniformLocation: (_, name) => name,
+    drawArrays(_, first, count) {
+      if (first > 0 && count > 3) dissolves++;
+    },
+    uniform1f(name, value) {
+      if (name === 'W' && value < 0) steam++;
+    },
     bufferData: (_, data) => { if (data?.length) meshUploads++; },
     texSubImage2D: () => contactUploads++,
     vertexAttribPointer: (_, size, type, normalized, stride, offset) => strides.push([size, stride, offset]),
@@ -369,7 +384,19 @@ test('packed shadow pass and vertex attributes use the production ABI before and
   e.weapon_event(2, 3202);
   tick(3202);
   assert.equal(meshUploads, 0, "launch leaves the crate intact");
+  assert.equal(dissolves, 0);
   tick(4202);
+  assert.equal(dissolves, 1, 'cargo remains visible at impact');
+  tick(4402);
+  assert.equal(dissolves, 2);
+  assert.ok(steam > 0, 'steam rises during the dissolve');
+  steam = 0;
+  tick(4902);
+  assert.equal(dissolves, 2, 'the dissolve ends before the steam');
+  assert.ok(steam > 0);
+  steam = 0;
+  tick(5302);
+  assert.equal(steam, 0);
   assert.equal(meshUploads, 1, 'destruction uploads the mesh once');
   assert.equal(contactUploads, 1, 'destruction uploads contacts once');
   assert.equal(gunUploads, 1, 'all poses reuse the original gun mesh');

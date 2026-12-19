@@ -13,6 +13,7 @@ uniform sampler2DArrayShadow S;  // depth from each light (shadow.vert)
 uniform sampler3D I;       // bounce light: 9 x 6 x 13 probes, red, green and blue side by side along x
 uniform sampler2D C;       // contact map, top-down over x -6.4..6.4, z -12.8..12.8 (lib.rs)
 uniform vec3 Y; // flashlight direction, zero when off
+uniform vec4 Z; // vaporization origin and radius, zero for intact geometry
 uniform vec4 J;            // impact position and intensity
 uniform vec4 E;            // eye position, time
 uniform vec4 L[10];         // 5 x (light position, radius), 5 x (light colour, live power)
@@ -187,6 +188,13 @@ void main() {
   c += a.rgb * b.a * 4. * em;
   vec3 delta = P - E.xyz;
   c += cd * max(dot(n,v),0.) * smoothstep(.945,.989,dot(-v,Y)) * 14. / (1. + .11 * dot(delta,delta));
+  if (Z.w > 0.) {
+    vec3 cell = floor(P * 36.);
+    float grain = fract(sin(dot(cell, vec3(13., 71., 29.))) * 43758.);
+    float edge = length(P - Z.xyz) + .28 * grain - Z.w;
+    if (edge < 0.) discard;
+    c += vec3(4., 1.1, .07) * (1. - smoothstep(0., .22, edge));
+  }
   vec3 hit = P - J.xyz;
   c += vec3(.12, .8, 1.) * J.w / (1. + 55. * dot(hit, hit));
   // Distance haze: a dim, desaturated blue-grey that takes a quarter of the

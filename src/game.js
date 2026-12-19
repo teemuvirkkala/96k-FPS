@@ -30,6 +30,8 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const plasma = compileProgram(gl, BV, BF);
   const pw = gl.getUniformLocation(plasma, 'W'), pv = gl.getUniformLocation(plasma, 'V'), pg = gl.getUniformLocation(plasma, 'G'),
       pr = gl.getUniformLocation(plasma, 'R');
+  const vapor = u('Z');
+  let age = 1, removed = 0, x, y, z;
   let hitUntil = 0, hitPower = 0;
 
   const meshBuffer = gl.createBuffer();
@@ -185,6 +187,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     if (c.width != w || c.height != h) c.width = w, c.height = h;
     if (DIAGNOSTICS) globalThis.capture.camera(e, F, w / h);
     else e.frame(dt, input.movement, sx, sz, input.lookX, input.lookY, w / h);
+    age += dt;
     let shotCount = 0;
     // Advance existing bolts before launching another. Do not move on resume.
     for (let i = bolts.length - 1; i >= 0; i--) {
@@ -194,7 +197,14 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       ray.set(b.ray);
       const result = e.advance(b.power, start, b.distance);
       if (result >= 0) {
-        if (result) shotCount = result;
+        if (result) {
+          removed = (shotCount || n) - result;
+          shotCount = result;
+          age = 0;
+          x = F[HIT_X];
+          y = F[HIT_Y];
+          z = F[HIT_Z];
+        }
         hitUntil = now + 150;
         hitPower = b.power;
       }
@@ -230,7 +240,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     if (changed & MESH) {
       if (n > 32768) throw new RangeError('mesh exceeds Wasm vertex capacity');
       gl.bindBuffer(gl.ARRAY_BUFFER, meshBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(M, e.ptr(PTR_VERTICES), n * VERTEX_STRIDE), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(M, e.ptr(PTR_VERTICES), (n + removed) * VERTEX_STRIDE), gl.DYNAMIC_DRAW);
     }
     if (changed & CONTACT) {
       gl.activeTexture(gl.TEXTURE5);
@@ -269,7 +279,13 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     gl.uniform3f(lamp, on ? F[3] : 0, on ? F[7] : 0, on ? F[11] : 0);
     gl.uniform1f(uH, F[DOOR_HEIGHT]);
     gl.drawArrays(gl.TRIANGLES, 0, n);
-    if (bolts.length) {
+    // Only the colour pass sees the old cargo at the end of the buffer.
+    if (age < .65) {
+      gl.uniform4f(vapor, x, y, z, .01 + age * 5);
+      gl.drawArrays(gl.TRIANGLES, n, removed);
+      gl.uniform4f(vapor, 0, 0, 0, 0);
+    }
+    if (bolts.length || age < 1) {
       gl.useProgram(plasma);
       gl.uniformMatrix4fv(pv, false, F, FRAME_VIEW_START, FRAME_VIEW_LEN);
       const scale = 1.43 * Math.min(w, h);
@@ -286,6 +302,15 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
             offset * (f[j*4] * 2 - f[j*4+1] * 1.5);
         gl.uniform1f(pw, b.power);
         gl.uniform4f(pg, point(0), point(1), point(2), (b.power ? .52 : .14) * Math.min(1,d/2));
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      // Stagger a few soft steam puffs at the original impact.
+      for (let i = 0; i < 5; i++) {
+        const t = (age - i * .06) / .76;
+        if (t <= 0 || t >= 1) continue;
+        gl.uniform1f(pw, -t);
+        gl.uniform4f(pg, x + Math.sin(i * 4 + t * 2) * (.07 + .17*t),
+            y + .95*t, z + Math.cos(i * 4) * .15, .12 + .36*t);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       gl.depthMask(true);
