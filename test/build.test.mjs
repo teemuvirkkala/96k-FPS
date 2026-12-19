@@ -59,12 +59,22 @@ test('production shot hits the front of the closed door', () => {
   e.init();
   const f = new Float32Array(e.memory.buffer, e.ptr(3), 65);
   // Strafe right from spawn for 100 ms at 4.5 m/s, then aim straight down -Z.
-  e.frame(.1, 1, 0, 0, 0, 1);
+  e.frame(.1, 0, 1, 0, 0, 0, 1);
   f.fill(NaN, 62);
   e.shoot(1);
   for (const [axis, expected] of [.45, 1.65, -12.1].entries()) {
     assert.ok(Math.abs(f[62 + axis] - expected) < .001, `hit axis ${axis}: ${f[62 + axis]}`);
   }
+});
+
+test('packed movement actions merge with the stick before normalization', () => {
+  const e = load();
+  e.init();
+  const f = new Float32Array(e.memory.buffer, e.ptr(3), 65);
+  e.frame(.1, 1 | 4, .27, -.41, 0, 0, 1);
+  const x = 1.27, z = .59, length = Math.hypot(x, z);
+  assert.ok(Math.abs(f[16] - .45 * x / length) < 1e-5, `x: ${f[16]}`);
+  assert.ok(Math.abs(f[18] - (10 - .45 * z / length)) < 1e-5, `z: ${f[18]}`);
 });
 
 test('diagnostic hooks and diagnostic wasm exports stay out of the packed game', () => {
@@ -102,7 +112,7 @@ test('corridor lights keep their gains when the failing tube flickers', () => {
   const gains = [1, .75, 1, .55];
   let on = false, off = false;
   for (let step = 0; step < 200; step++) {
-    e.frame(.05, 0, 0, 0, 0, 16 / 9);
+    e.frame(.05, 0, 0, 0, 0, 0, 16 / 9);
     const dark = f[55] === 0;
     off ||= dark;
     on ||= !dark;
@@ -120,9 +130,9 @@ test('the player stays in the corridor and out of buttresses and cargo', () => {
   e.init();
   const f = new Float32Array(e.memory.buffer, e.ptr(3), 62);
   for (let turn = 0; turn < 16; turn++) {
-    e.frame(0, 0, 0, .4, 0, 1);
+    e.frame(0, 0, 0, 0, .4, 0, 1);
     for (let i = 0; i < 300; i++) {
-      e.frame(1 / 60, Math.sin(i / 20), 1, 0, 0, 16 / 9);
+      e.frame(1 / 60, 0, Math.sin(i / 20), 1, 0, 0, 16 / 9);
       const [x, z] = [f[16], f[18]];
       assert.ok(Math.abs(x) <= 5 - .35 + 1e-4 && Math.abs(z) <= 11.75 - .35 + 1e-4, `outside: ${x}, ${z}`);
       for (const pz of [-8, 0, 8]) assert.ok(!(Math.abs(x) > 4.6 - .34 && Math.abs(z - pz) < .3 + .34), `in a buttress: ${x}, ${z}`);
@@ -184,7 +194,7 @@ test('the lift door works from both sides and protects the threshold', () => {
   e.init();
   const f = new Float32Array(e.memory.buffer, e.ptr(3), 62);
   const walk = (forward, steps, strafe = 0) => {
-    for (let i = 0; i < steps; i++) e.frame(.1, strafe, forward, 0, 0, 1);
+    for (let i = 0; i < steps; i++) e.frame(.1, 0, strafe, forward, 0, 0, 1);
     return f[18];
   };
   e.interact(); // Out of reach at spawn.
@@ -219,10 +229,10 @@ test('only a full charge breaks cargo and clears its collision and contact', () 
   const contact = new Uint8Array(e.memory.buffer, e.ptr(6), 256 * 512 * 4);
   const before = contact.slice();
   // Walk up to the single box to the right of spawn.
-  for (let i = 0; i < 2; i++) e.frame(.1, 0, 1, 0, 0, 1);
-  for (let i = 0; i < 8; i++) e.frame(.1, 1, 0, 0, 0, 1);
+  for (let i = 0; i < 2; i++) e.frame(.1, 0, 0, 1, 0, 0, 1);
+  for (let i = 0; i < 8; i++) e.frame(.1, 0, 1, 0, 0, 0, 1);
   assert.ok(Math.abs(f[16] - 2.95) < .001);
-  e.frame(0, 0, 0, Math.PI / 2, .85, 1);
+  e.frame(0, 0, 0, 0, Math.PI / 2, .85, 1);
   assert.equal(e.shoot(0), 0);
   assert.equal(e.shoot(.99), 0);
   assert.deepEqual(contact, before);
@@ -230,18 +240,18 @@ test('only a full charge breaks cargo and clears its collision and contact', () 
   assert.ok(remaining > 0 && remaining < count);
   assert.notDeepEqual(contact, before);
   assert.equal(e.shoot(1), 0);
-  for (let i = 0; i < 3; i++) e.frame(.1, 0, 1, 0, 0, 1);
+  for (let i = 0; i < 3; i++) e.frame(.1, 0, 0, 1, 0, 0, 1);
   assert.ok(f[16] > 4);
 });
 
 test('the moving door shields bay cargo until the aim ray clears it', () => {
   const e = load();
   e.init();
-  for (let i = 0; i < 45; i++) e.frame(.1, 0, 1, 0, 0, 1);
-  e.frame(0, 0, 0, .35, .15, 1);
+  for (let i = 0; i < 45; i++) e.frame(.1, 0, 0, 1, 0, 0, 1);
+  e.frame(0, 0, 0, 0, .35, .15, 1);
   assert.equal(e.shoot(1), 0);
   e.interact();
-  for (let i = 0; i < 10; i++) e.frame(.1, 0, 0, 0, 0, 1);
+  for (let i = 0; i < 10; i++) e.frame(.1, 0, 0, 0, 0, 0, 1);
   assert.ok(e.shoot(1) > 0);
 });
 
@@ -249,15 +259,15 @@ test('a stack can lose its top box alone or collapse from below', () => {
   const e = load();
   const aim = -Math.PI / 4;
   e.init();
-  e.frame(0, 0, 0, aim, 0, 1);
+  e.frame(0, 0, 0, 0, aim, 0, 1);
   const topGone = e.shoot(1);
   assert.ok(topGone > 0);
   assert.equal(e.shoot(1), 0);
-  e.frame(0, 0, 0, 0, .22, 1);
+  e.frame(0, 0, 0, 0, 0, .22, 1);
   const bothGone = e.shoot(1);
   assert.ok(bothGone > 0 && bothGone < topGone);
   e.init();
-  e.frame(0, 0, 0, aim, .22, 1);
+  e.frame(0, 0, 0, 0, aim, .22, 1);
   assert.equal(e.shoot(1), bothGone);
 });
 
@@ -305,7 +315,7 @@ test('packed shadow pass and vertex attributes use the production ABI before and
   e.weapon_event(0, 3);
   assert.equal(meshUploads, 0, 'a shot that changes no geometry does not upload the mesh');
   assert.equal(contactUploads, 0, 'a shot that changes no geometry does not upload contacts');
-  for (let i = 0; i < 60; i++) e.frame(.1, 0, 1, 0, 0, 1);
+  for (let i = 0; i < 60; i++) e.frame(.1, 0, 0, 1, 0, 0, 1);
   tick(101);
   assert.deepEqual(uploads, []);
   assert.equal(meshUploads, 0, 'movement does not upload the mesh');
@@ -326,9 +336,9 @@ test('packed shadow pass and vertex attributes use the production ABI before and
 
   // Aim at the single crate from the same position used by the Rust gameplay test.
   e.init();
-  for (let i = 0; i < 2; i++) e.frame(.1, 0, 1, 0, 0, 1);
-  for (let i = 0; i < 8; i++) e.frame(.1, 1, 0, 0, 0, 1);
-  e.frame(0, 0, 0, Math.PI / 2, .85, 1);
+  for (let i = 0; i < 2; i++) e.frame(.1, 0, 0, 1, 0, 0, 1);
+  for (let i = 0; i < 8; i++) e.frame(.1, 0, 1, 0, 0, 0, 1);
+  e.frame(0, 0, 0, 0, Math.PI / 2, .85, 1);
   e.weapon_event(8, 201);
   e.weapon_event(3, 202);
   e.weapon_event(2, 1202);

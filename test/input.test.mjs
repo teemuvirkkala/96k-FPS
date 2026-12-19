@@ -40,16 +40,43 @@ test('blur clears held keys, stick, look deltas and mouse fire without release e
   document.pointerLockElement = canvas;
   window.onmousemove({movementX: 10, movementY: 10});
   canvas.onmousedown({button: 0});
-  assert.ok(input.keys.KeyW && input.touches[1] && input.lookX && input.lookY);
+  assert.ok(input.movement & 4 && input.touches[1] && input.lookX && input.lookY);
   assert.equal(events.at(-1)[0], 1);
   window.onblur();
-  assert.ok(!input.keys.KeyW);
+  assert.equal(input.movement, 0);
   assert.deepEqual(Object.keys(input.touches), []);
   canvas.onpointermove(pointer(2, 680, 150));
   assert.deepEqual([input.lookX, input.lookY], [0, 0]);
   assert.equal(events.at(-1)[0], 8);
   window.onkeydown({code: 'KeyW'});
-  assert.ok(input.keys.KeyW);
+  assert.ok(input.movement & 4);
+});
+
+test('movement aliases share an action until the last held key is released', t => {
+  const {input} = setup(t);
+  window.onkeydown({code: 'KeyD'});
+  window.onkeydown({code: 'ArrowRight'});
+  assert.equal(input.movement, 1);
+  window.onkeyup({code: 'KeyD'});
+  assert.equal(input.movement, 1);
+  window.onkeyup({code: 'ArrowRight'});
+  assert.equal(input.movement, 0);
+  window.onkeydown({code: 'ArrowUp'});
+  window.onkeydown({code: 'KeyW'});
+  assert.equal(input.movement, 4);
+  window.onblur();
+  assert.equal(input.movement, 0);
+  window.onkeyup({code: 'KeyW'});
+  assert.equal(input.movement, 0);
+});
+
+test('pointer cancellation clears a movement stick touch', t => {
+  const {canvas, input} = setup(t);
+  canvas.onpointerdown(pointer(3, 100, 100));
+  canvas.onpointermove(pointer(3, 100, 40));
+  assert.ok(input.touches[3]);
+  canvas.onpointercancel(pointer(3, 100, 40));
+  assert.deepEqual(Object.keys(input.touches), []);
 });
 
 test('blur cancels both triggers and lets new fingers take over despite late releases', t => {
@@ -83,6 +110,6 @@ test('pause and resume discard a queued charged shot and movement', t => {
   window.onkeydown(pause);
   assert.ok(input.paused);
   window.onkeydown(pause);
-  assert.ok(!input.paused && !input.keys.KeyA);
+  assert.ok(!input.paused && !(input.movement & 2));
   assert.equal(events.at(-1)[0], 8);
 });

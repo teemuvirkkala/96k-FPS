@@ -278,8 +278,9 @@ pub extern "C" fn interact() {
 #[unsafe(no_mangle)]
 pub extern "C" fn frame(
     dt: f32,
-    strafe: f32,
-    fwd: f32,
+    keys: u32,
+    stick_x: f32,
+    stick_z: f32,
     dyaw: f32,
     dpitch: f32,
     aspect: f32,
@@ -289,7 +290,7 @@ pub extern "C" fn frame(
     let dt = mn(dt, 0.1);
     if cfg!(feature = "diagnostics") {
         // Capture interprets the four input axes as an absolute pose.
-        s.player.pos = [strafe, fwd];
+        s.player.pos = [stick_x, stick_z];
         s.player.yaw = dyaw;
         s.player.pitch = dpitch;
         s.frame.time = 0.;
@@ -305,6 +306,8 @@ pub extern "C" fn frame(
         cs(s.player.pitch),
     );
     if !cfg!(feature = "diagnostics") {
+        let held = |bit: u32| ((keys >> bit) & 1) as f32;
+        let (strafe, fwd) = (held(0) - held(1) + stick_x, held(2) - held(3) + stick_z);
         let l = strafe * strafe + fwd * fwd;
         let k = 4.5 * dt / if l > 1. { sqr(l) } else { 1. };
         // Reverse if someone enters the closing door's travel.

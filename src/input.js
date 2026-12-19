@@ -2,6 +2,9 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   // Input. Keyboard and mouse (pointer lock) on desktop. On touch screens the
   // left half of the screen is a movement stick, the right half turns the view.
   const keys = {};
+  const bindings = {KeyD: 0, ArrowRight: 0, KeyA: 1, ArrowLeft: 1,
+    KeyW: 2, ArrowUp: 2, KeyS: 3, ArrowDown: 3};
+  const held = [0, 0, 0, 0];
   const action = document.createElement('button');
   action.style.cssText = 'position:fixed;right:7%;bottom:18%;min-width:96px;height:52px;border:1px solid #8ff;border-radius:8px;background:#10242ddd;color:white;font:bold 16px monospace;touch-action:none';
   action.hidden = true;
@@ -16,7 +19,7 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   const touches = {};  // pointerId -> [x, y, start x, start y, is stick]
   let prompt = 0;
   const input = {
-    keys, touches, lookX: 0, lookY: 0,
+    touches, movement: 0, lookX: 0, lookY: 0,
     dirty: true, until: 0, charge: 0, power: 0,
     get paused() { return menu.open; },
     consumeLook() { input.lookX = input.lookY = 0; },
@@ -33,6 +36,8 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   const fingers = {};
   const reset = () => {
     for (const key in keys) keys[key] = 0;
+    held.fill(0);
+    input.movement = 0;
     for (const id in touches) delete touches[id];
     input.lookX = input.lookY = 0;
     fingers[false] = fingers[true] = null;
@@ -113,10 +118,16 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
       return;
     }
     if (menu.open) return;
+    const bit = bindings[ev.code];
+    if (bit !== undefined && !keys[ev.code] && ++held[bit] == 1) input.movement |= 1 << bit;
     keys[ev.code] = 1;
     if (ev.code == 'KeyE' && !ev.repeat) e.interact();
   };
-  window.onkeyup = (ev) => keys[ev.code] = 0;
+  window.onkeyup = (ev) => {
+    const bit = bindings[ev.code];
+    if (keys[ev.code] && bit !== undefined && --held[bit] == 0) input.movement &= ~(1 << bit);
+    keys[ev.code] = 0;
+  };
   // Pointer and touch movement accumulates until the next game frame.
   window.onmousemove = (ev) => {
     if (document.pointerLockElement) input.lookX += ev.movementX * .0025, input.lookY += ev.movementY * .0025;
