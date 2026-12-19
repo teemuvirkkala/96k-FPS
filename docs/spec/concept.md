@@ -212,6 +212,12 @@ side. The button leaves both drag controls available. The door reverses if the
 player enters while it closes. The bay has a fifth, warm light and uses constant
 ambient light outside the corridor's baked probe grid.
 
+In 0.8.0-alpha a Normal hit extinguishes a ceiling fixture. A High Power hit
+removes its housing. Each door takes three High Power hits. The first two
+spread glowing fractures and turn the closed door indicators red. An open
+lift shows green even when damaged. The third hit clears the lift passage.
+Removing the sealed panel behind spawn exposes the end wall.
+
 Use the [fixed-camera diagnostics](../material-diagnostics.md) to compare generated maps,
 sampling and lighting on the same pixels.
 

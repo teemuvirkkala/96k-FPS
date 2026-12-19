@@ -17,6 +17,9 @@ uniform vec4 Z; // vaporization origin and radius, zero for intact geometry
 uniform vec4 J;            // impact position and intensity
 uniform vec4 E;            // eye position, time
 uniform vec4 L[10];         // 5 x (light position, radius), 5 x (light colour, live power)
+uniform float H;
+uniform vec4 T; // first impacts in slab coordinates
+uniform vec2 W; // lift and sealed door damage
 uniform float X;           // 1: write linear colour for bloom (post.frag)
 out vec4 o;
 
@@ -26,7 +29,9 @@ void main() {
   // where it is. Straight walls instead follow an 8 m reinforced layout.
   // Seams stay in place.
   vec2 t1 = dFdx(U), t2 = dFdy(U), w = vec2(1), q = U, G = floor(U * 2.);
-  float K = 1., layer = M;
+  // Slabs (6,8) use steel. Their indicators (9,10) use strip lights.
+  bool slab = M == 6. || M == 8.;
+  float K = 1., layer = slab ? 2. : M >= 9. ? 7. : M;
   bool side = M == 1. && abs(N.x) > .9999 && abs(N.y) < .0001;
   float bay = floor(G.x * .5);
   float slot = mod(bay, 4.);
@@ -94,7 +99,7 @@ void main() {
   vec2 scale = M == 3. ? vec2(.25, 1) : vec2(1);
   vec2 mid = texture(D, (U * scale).yx * (repeats * .5) + vec2(.37, .13)).yx - .5;
   micro.xy += mid * scale * (M == 0. ? .35 : .65);
-  if (M == 4. || M == 7.) micro = vec3(0);
+  if (M == 4. || M >= 7.) micro = vec3(0);
   a.rgb *= 1. + micro.z * .85;
   a.a = clamp(a.a + micro.z * .45, 0., 1.);
   if (side) {
@@ -185,7 +190,24 @@ void main() {
     // GGX distribution times pi, and Hammon's height-correlated Smith visibility.
     c += light.rgb * light.w * f * (cd + F * a2 * a2 / (al * al * x * x) * .5 / mix(2. * nl * nv, nl + nv, al));
   }
+  float damage = M == 6. || M == 9. ? W.x : W.y;
+  if (M >= 9.) {
+    if (M == 9. && H > 0.) em = vec3(.01, 1., .03);
+    else if (damage > 0.) em = vec3(5., .003, .001);
+  }
   c += a.rgb * b.a * 4. * em;
+  if (slab && damage > 0.) {
+    // Radial fractures in slab space stay attached as the lift moves.
+    vec2 p = P.xy - (M == 6. ? T.xy + vec2(0., H) : T.zw);
+    p += .027 * sin(21. * p.yx + sin(53. * p)) + .014 * micro.xy;
+    float r = length(p), angle = atan(p.y, p.x);
+    float reach = r / (damage * (.8 + .23 * sin(5. * angle)));
+    float crack = abs(sin(6. * angle + sin(9. * angle) + .4 * sin(16. * r)));
+    float rim = abs(r - .11 * damage + micro.z * .09);
+    c *= smoothstep(.08, .55, reach);
+    c += vec3(2., .21, .015) * max(1. - smoothstep(.004, .028, rim),
+        (1. - smoothstep(.04, .18, crack)) * (1. - smoothstep(.18, 1., reach)));
+  }
   vec3 delta = P - E.xyz;
   c += cd * max(dot(n,v),0.) * smoothstep(.945,.989,dot(-v,Y)) * 14. / (1. + .11 * dot(delta,delta));
   if (Z.w > 0.) {

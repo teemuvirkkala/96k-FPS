@@ -52,7 +52,7 @@ recipe::Placement::<0>::new(1, [6., 0., -7.], false, 0).repeat(2, [0., 0., 2.]),
 
 Repeat and fin counts each range from 0 to 32. Zero copies emit nothing.
 The constructor checks IDs, turns and counts. Only the panel accepts fins.
-The batch checks all expanded vertices at compile time, reserving 10,944
+The batch checks all expanded vertices at compile time, reserving 10,824
 vertices for the rest of the intact world. The rebuild test checks this
 reservation. Update OTHER_VERTICES when changing non-prefab geometry.
 A second check verifies remaining capacity before writing the first box.

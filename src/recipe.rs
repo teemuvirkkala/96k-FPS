@@ -356,7 +356,7 @@ mod tests {
             let c = &s.collision;
             (
                 s.mesh.verts[..s.mesh.nv].to_vec(),
-                s.mesh.cargo,
+                s.mesh.targets,
                 c.solid[..c.nsolid].to_vec(),
                 c.feet[..c.nfeet].to_vec(),
                 c.contact.to_vec(),
@@ -367,9 +367,9 @@ mod tests {
         s.rebuild();
         assert_eq!(s.mesh.nv, crate::world::OTHER_VERTICES + placed);
         let original = snapshot(s);
-        s.door.destroyed = 127;
+        s.destroyed = (1 << crate::world::TARGETS) - 1;
         s.rebuild();
-        s.door.destroyed = 0;
+        s.destroyed = 0;
         s.rebuild();
         assert_eq!(snapshot(s), original);
     }
