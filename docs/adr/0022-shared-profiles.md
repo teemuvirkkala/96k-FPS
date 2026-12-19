@@ -1,4 +1,4 @@
-# ADR-0021 — Share elliptical profiles between world and rifle meshes
+# ADR-0022 — Share elliptical profiles between world and rifle meshes
 
 Accepted. Extends [ADR-0018](0018-mesh-recipes.md) and
 [ADR-0017](0017-splitrail.md).
