@@ -1,0 +1,332 @@
+use crate::*;
+
+#[derive(Clone, Copy)]
+pub(super) struct Pt {
+    pub(super) x: f32,
+    pub(super) y: f32,
+    pub(super) nx: f32,
+    pub(super) ny: f32,
+    pub(super) v: f32,
+    pub(super) m: i32,
+    pub(super) start: bool,
+}
+#[inline(never)]
+pub(super) fn dist(a: Pt, b: Pt) -> f32 {
+    let dx = b.x - a.x;
+    let dy = b.y - a.y;
+    sqr(dx * dx + dy * dy)
+}
+
+impl State {
+    pub(super) fn foot(&mut self, x: f32, y: f32, z: f32, X: f32, Y: f32, Z: f32) {
+        self.feet[self.nfeet] = [x, y, z, X, Y, Z];
+        self.nfeet += 1;
+    }
+    // Wind the two triangles towards the first vertex normal.
+    pub(super) fn quad(&mut self, c: &[[f32; 9]; 4]) {
+        let mut e = [[0.; 3]; 2];
+        for j in 0..3 {
+            e[0][j] = c[1][j] - c[0][j];
+            e[1][j] = c[2][j] - c[0][j];
+        }
+        let mut s = 0.;
+        for j in 0..3 {
+            let a = (j + 1) % 3;
+            let b = (j + 2) % 3;
+            s += (e[0][a] * e[1][b] - e[0][b] * e[1][a]) * c[0][3 + j];
+        }
+        for &k in &[[0, 1, 2, 0, 2, 3], [0, 3, 2, 0, 2, 1]][(s < 0.) as usize] {
+            self.verts[self.nv] = c[k];
+            self.nv += 1;
+        }
+    }
+    // Negative material numbers omit a face. A chamfer trims the sides, cuts
+    // the caps' corners (each cap becomes three quads) and adds a narrow face
+    // per vertical edge, with the side material and the UV of the sides it
+    // joins, so texture scale and the outer bounds stay as they were.
+    pub(super) fn cuboid(
+        &mut self,
+        x: f32,
+        y: f32,
+        z: f32,
+        X: f32,
+        Y: f32,
+        Z: f32,
+        side: i32,
+        bottom: i32,
+        top: i32,
+        flags: i32,
+    ) {
+        let lo = [x, y, z];
+        let hi = [X, Y, Z];
+        if flags & SOLID != 0 {
+            self.solid[self.nsolid] = [x, z, X, Z];
+            self.nsolid += 1;
+        }
+        if flags & REST != 0 {
+            self.foot(x, y, z, X, Y, Z);
+        }
+        let b = mn((flags >> 4) as f32 * 0.02, 0.25 * mn(X - x, Z - z));
+        let uv = |p: &[f32; 3], j: usize| {
+            if flags & FIT != 0 {
+                (p[j] - lo[j]) / (hi[j] - lo[j])
+            } else {
+                p[j] * 0.5
+            }
+        };
+        for a in 0..3 {
+            for s in 0..2 {
+                let m = if a != 1 {
+                    side
+                } else if s == 1 {
+                    top
+                } else {
+                    bottom
+                };
+                if m < 0 {
+                    continue;
+                }
+                let u = (a + 1) % 3;
+                let v = (a + 2) % 3;
+                let mut n = [0.; 3];
+                n[a] = if s == 1 { 1. } else { -1. };
+                // A chamfered cap: strips along z, the outer two with cut corners.
+                for t in 0..if a == 1 && b > 0. { 3 } else { 1 } {
+                    let mut c = [[0.; 9]; 4];
+                    for k in 0..4 {
+                        let mut p = lo;
+                        if s == 1 {
+                            p[a] = hi[a];
+                        }
+                        if k == 1 || k == 2 {
+                            p[u] = hi[u];
+                        }
+                        if k >= 2 {
+                            p[v] = hi[v];
+                        }
+                        if a == 1 && b > 0. {
+                            p[2] = [z, z + b, Z - b, Z][t + (k == 1 || k == 2) as usize];
+                        }
+                        if a == 0 {
+                            p[2] = mx(z + b, mn(Z - b, p[2]));
+                        } else if p[2] == z || p[2] == Z {
+                            p[0] = mx(x + b, mn(X - b, p[0]));
+                        }
+                        c[k] = [
+                            p[0],
+                            p[1],
+                            p[2],
+                            n[0],
+                            n[1],
+                            n[2],
+                            uv(&p, if a == 0 { 2 } else { 0 }),
+                            uv(&p, if a == 1 { 2 } else { 1 }),
+                            m as f32,
+                        ];
+                    }
+                    self.quad(&c);
+                }
+            }
+        }
+        if b > 0. && side >= 0 {
+            for i in 0..4 {
+                // Corner (cx, cz); the face runs from the side facing z to the side facing x.
+                let (sx, sz) = (
+                    if i & 1 != 0 { 1. } else { -1. },
+                    if i & 2 != 0 { 1. } else { -1. },
+                );
+                let (cx, cz) = (
+                    if i & 1 != 0 { X } else { x },
+                    if i & 2 != 0 { Z } else { z },
+                );
+                let mut c = [[0.; 9]; 4];
+                for k in 0..4 {
+                    let e = k == 1 || k == 2;
+                    let p = [
+                        if e { cx } else { cx - sx * b },
+                        if k >= 2 { Y } else { y },
+                        if e { cz - sz * b } else { cz },
+                    ];
+                    c[k] = [
+                        p[0],
+                        p[1],
+                        p[2],
+                        sx * 0.70710677,
+                        0.,
+                        sz * 0.70710677,
+                        uv(&p, if e { 2 } else { 0 }),
+                        uv(&p, 1),
+                        side as f32,
+                    ];
+                }
+                self.quad(&c);
+            }
+        }
+    }
+    pub(super) fn add(&mut self, x: f32, y: f32, nx: f32, ny: f32, m: i32, start: bool) {
+        self.pr[self.np] = Pt {
+            x,
+            y,
+            nx,
+            ny,
+            m,
+            start,
+            v: 0.,
+        };
+        self.np += 1;
+    }
+    pub(super) fn line(&mut self, x: f32, y: f32, X: f32, Y: f32, m: i32) {
+        let dx = X - x;
+        let dy = Y - y;
+        let l = sqr(dx * dx + dy * dy);
+        self.add(x, y, -dy / l, dx / l, m, true);
+        self.add(X, Y, -dy / l, dx / l, m, false);
+    }
+    // Positive sign points into the vault, negative out of a pipe.
+    pub(super) fn arc(
+        &mut self,
+        x: f32,
+        y: f32,
+        rx: f32,
+        ry: f32,
+        a0: f32,
+        a1: f32,
+        n: i32,
+        m: i32,
+        sign: f32,
+    ) {
+        for i in 0..=n {
+            let a = a0 + (a1 - a0) * i as f32 / n as f32;
+            let (c, s) = (cs(a), sn(a));
+            let (nx, ny) = (-ry * c, -rx * s);
+            let l = sqr(nx * nx + ny * ny) * sign;
+            self.add(x + rx * c, y + ry * s, nx / l, ny / l, m, i == 0);
+        }
+    }
+    // Fit whole tiles across each smooth strip. Offset ribs also need end caps.
+    pub(super) fn sweep(&mut self, z0: f32, z1: f32, d: f32) {
+        let mut i = 0;
+        while i < self.np {
+            let mut j = i + 1;
+            let mut len = 0.;
+            while j < self.np && !self.pr[j].start {
+                len += dist(self.pr[j - 1], self.pr[j]);
+                self.pr[j].v = len;
+                j += 1;
+            }
+            let scale = mx(1., flo(len * 0.5 + 0.5)) / len;
+            for q in i..j {
+                self.pr[q].v *= scale;
+            }
+            i = j;
+        }
+        for i in 1..self.np {
+            if self.pr[i].start {
+                continue;
+            }
+            let m = self.pr[i - 1].m as f32;
+            for face in 0..if d == 0. { 1 } else { 3 } {
+                let mut c = [[0.; 9]; 4];
+                for k in 0..4 {
+                    let p = self.pr[i - 1 + (k == 1 || k == 2) as usize];
+                    let o = if face == 0 || k >= 2 { d } else { 0. };
+                    let x = p.x + p.nx * o;
+                    let y = p.y + p.ny * o;
+                    c[k] = if face == 0 {
+                        let z = if k < 2 { z0 } else { z1 };
+                        [x, y, z, p.nx, p.ny, 0., z * 0.5, p.v, m]
+                    } else {
+                        [
+                            x,
+                            y,
+                            if face == 1 { z0 } else { z1 },
+                            0.,
+                            0.,
+                            if face == 1 { -1. } else { 1. },
+                            x * 0.5,
+                            y * 0.5,
+                            m,
+                        ]
+                    };
+                }
+                self.quad(&c);
+            }
+        }
+    }
+    // A short sleeve around an existing pipe. The pipe closes the inside;
+    // annular end faces join its radius to the larger outer profile.
+    pub(super) fn pipe_collar(&mut self, x: f32, y: f32, r: f32, z0: f32, z1: f32, m: i32) {
+        let outer = r + 0.02;
+        self.np = 0;
+        self.arc(x, y, outer, outer, PI / 2., PI * 2.5, 10, m, -1.);
+        self.sweep(z0, z1, 0.);
+        // The support closes the end at z0; cap only the exposed end.
+        for i in 0..10 {
+            let a0 = PI / 2. + PI * 2. * i as f32 / 10.;
+            let a1 = PI / 2. + PI * 2. * (i + 1) as f32 / 10.;
+            let (c0, s0) = (cs(a0), sn(a0));
+            let (c1, s1) = (cs(a1), sn(a1));
+            let point = |radius: f32, c: f32, s: f32| {
+                let px = x + radius * c;
+                let py = y + radius * s;
+                [px, py, z1, 0., 0., 1., px * 0.5, py * 0.5, m as f32]
+            };
+            self.quad(&[
+                point(r, c0, s0),
+                point(outer, c0, s0),
+                point(outer, c1, s1),
+                point(r, c1, s1),
+            ]);
+        }
+    }
+    pub(super) fn upper(&mut self, m: i32, strip: i32) {
+        let h = if strip != 0 { 1.12 } else { 1. };
+        self.line(RW, h, RW, WH, m);
+        self.arc(0., WH, RW, VH, 0., PI * 0.485, 12, m, 1.);
+        self.arc(
+            0.,
+            WH,
+            RW,
+            VH,
+            PI * 0.485,
+            PI * 0.515,
+            1,
+            if strip != 0 { 7 } else { m },
+            1.,
+        );
+        self.arc(0., WH, RW, VH, PI * 0.515, PI, 12, m, 1.);
+        self.line(-RW, WH, -RW, h, m);
+    }
+    // Wall-local depth grows into the room. Sink the backs into the wall
+    // and overlap the stepped rails so no exposed faces share a plane.
+    pub(super) fn service_panel(&mut self, wall: f32, z: f32, fins: i32) {
+        let mut part = |depth: f32, y: f32, dz: f32, h: f32, half: f32, mat: i32| {
+            let front = wall * (RW - depth);
+            let back = wall * (RW + 0.02);
+            self.cuboid(
+                mn(front, back),
+                y,
+                z + dz - half,
+                mx(front, back),
+                y + h,
+                z + dz + half,
+                mat,
+                mat,
+                mat,
+                0,
+            );
+        };
+        part(0.04, 1.35, 0., 0.62, 0.42, 2); // recessed plate
+        for y in [1.32, 1.92] {
+            part(0.18, y, 0., 0.08, 0.48, 2);
+        }
+        for dz in [-0.42, 0.42] {
+            part(0.15, 1.38, dz, 0.56, 0.04, 2);
+        }
+        let pitch = 0.52 / fins as f32;
+        for i in 0..fins {
+            let y = 1.4 + (i as f32 + 0.3) * pitch;
+            part(0.12, y, 0., 0.4 * pitch, 0.39, 3);
+        }
+    }
+}

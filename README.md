@@ -152,7 +152,13 @@ so it must be served over HTTP, not opened as a file.
 ## Layout
 
 ```
-src/lib.rs          generators (textures, geometry), player movement, camera, lights
+src/lib.rs          Wasm exports and static storage
+src/math.rs         shared numeric helpers
+src/materials.rs    texture programs and material generation
+src/geometry.rs     mesh primitives
+src/world.rs        corridor construction and contact map
+src/lighting.rs     baked probe lighting
+src/gameplay.rs    collision and player state
 src/game.js         WebGL2 set-up, input, frame loop
 src/shaders/        vertex and fragment shaders
 tools/build.mjs     compile, minify, compress, pack into dist/index.html
