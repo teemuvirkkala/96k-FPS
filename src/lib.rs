@@ -481,3 +481,7 @@ pub extern "C" fn frame(
     }
     fr.as_ptr()
 }
+
+#[cfg(test)]
+#[path = "../rooms.rs"]
+mod rooms;

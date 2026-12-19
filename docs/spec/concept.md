@@ -114,6 +114,8 @@ and geometry. JavaScript draws the muzzle flash even when the shot misses. It up
 changed geometry and contact data before refreshing shadows. A moving door only needs
 a new lift value and refreshed shadows ([ADR-0007](../adr/0007-shadow-maps-on-demand.md)).
 
+[Room sections](../adr/0020-room-sections.md) use local centimetres. Cargo builds the placement calls, and Wasm uses those calls to generate the mesh, collision rectangles and contact footprints together.
+
 ## Size optimization principle
 
 **Choose the implementation that produces the smallest final compressed HTML while
