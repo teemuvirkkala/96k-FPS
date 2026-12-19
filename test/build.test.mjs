@@ -297,13 +297,28 @@ test('packed shadow pass and vertex attributes use the production ABI before and
       uploads.push(Array.from(data.subarray(offset, offset + length)));
     },
   }, {get: (target, key) => target[key] ?? noop});
+  const gunStrides = [];
+  let gunUploads = 0, gunDraws = 0;
+  const gun = new Proxy({
+    getProgramParameter: () => true,
+    bufferData(_, data) {
+      gunUploads++;
+      assert.ok(data.length > 0 && data.length % 21 === 0);
+      assert.ok(data.every(Number.isFinite));
+    },
+    vertexAttribPointer(_, size, type, normalized, stride, offset) {
+      gunStrides.push([size, stride, offset]);
+    },
+    drawArrays(_, first, count) { if (count > 3) gunDraws++; },
+    createRadialGradient: () => ({addColorStop: noop}),
+  }, {get: (target, key) => target[key] ?? noop});
   const element = () => ({
-    style: {}, after: noop, querySelector: element, getContext: () => gl,
+    style: {}, after: noop, querySelector: element, getContext: () => gun,
     clientWidth: 640, clientHeight: 360,
   });
   // Run the real packed loop synchronously with the production Wasm instance.
   runInNewContext(js, {
-    document: {querySelector: element, getElementById: element, createElement: element, body: {append: noop}},
+    performance, document: {querySelector: () => ({...element(), getContext: () => gl}), getElementById: element, createElement: element, body: {append: noop}},
     window: {}, navigator: {}, location, devicePixelRatio: 1,
     requestAnimationFrame: callback => { tick = callback; },
     W: wasm, Z: html.length,
@@ -315,6 +330,8 @@ test('packed shadow pass and vertex attributes use the production ABI before and
   const y = Math.fround(4.38);
   const expected = [[-3, y, -4], [3, y, -4], [-3, y, 4], [3, y, 4], [0, y, -17]];
   tick(1);
+  assert.deepEqual(gunStrides, [[3, 28, 0], [3, 28, 12], [1, 28, 24]]);
+  assert.equal(gunDraws, 1);
   assert.deepEqual(uploads.splice(0), expected);
   assert.equal(meshUploads, 0);
   assert.equal(contactUploads, 0);
@@ -349,8 +366,24 @@ test('packed shadow pass and vertex attributes use the production ABI before and
   e.frame(0, 0, 0, 0, Math.PI / 2, .85, 1);
   e.weapon_event(8, 201);
   e.weapon_event(3, 202);
-  e.weapon_event(2, 1202);
-  tick(1202);
+  e.weapon_event(2, 3202);
+  tick(3202);
+  assert.equal(meshUploads, 0, "launch leaves the crate intact");
+  tick(4202);
   assert.equal(meshUploads, 1, 'destruction uploads the mesh once');
   assert.equal(contactUploads, 1, 'destruction uploads contacts once');
+  assert.equal(gunUploads, 1, 'all poses reuse the original gun mesh');
+  assert.ok(gunDraws > 1, 'the gun redraws for firing');
+});
+
+test('a bolt retains its launch direction and only hits in the segment it crosses', () => {
+  const e = load();
+  e.init();
+  e.frame(0, 0, 0, 0, 0, 0, 1);
+  const frame = new Float32Array(e.memory.buffer, e.ptr(3), 66);
+  new Float32Array(e.memory.buffer, e.ray_ptr(), 19).set(frame.subarray(0, 19));
+  e.frame(0, 0, 0, 0, 1, 0, 1);
+  assert.equal(e.advance(0, 0, 22), -1);
+  assert.equal(e.advance(0, 22, 23), 0);
+  assert.ok(Math.abs(frame[64] + 12.1) < .001);
 });

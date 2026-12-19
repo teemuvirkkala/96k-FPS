@@ -24,7 +24,7 @@ function setup(t) {
   const events = [];
   const input = createInput(canvas, {weapon_event: (...event) => events.push(event)}, '0', '', '');
   const button = name => elements.find(el => el.textContent === name);
-  return {canvas, input, fire: button('Fire'), charge: button('Charge'), events};
+  return {canvas, input, button, fire: button('Fire'), charge: button('Charge'), events};
 }
 
 const pointer = (pointerId, clientX = 0, clientY = 0) =>
@@ -112,4 +112,19 @@ test('pause and resume discard a queued charged shot and movement', t => {
   window.onkeydown(pause);
   assert.ok(!input.paused && !(input.movement & 2));
   assert.equal(events.at(-1)[0], 8);
+});
+
+test('keyboard and touch toggle light and inspection, firing returns to aim', t => {
+  const {input, button, fire} = setup(t);
+  window.onkeydown({code: 'KeyF'});
+  assert.equal(input.light, true);
+  button('Light').onclick();
+  assert.equal(input.light, false);
+  window.onkeydown({code: 'KeyI'});
+  assert.equal(input.inspect, true);
+  button('Inspect').onclick();
+  assert.equal(input.inspect, false);
+  button('Inspect').onclick();
+  fire.onpointerdown(pointer(9));
+  assert.equal(input.inspect, false);
 });

@@ -192,11 +192,14 @@ is counted against the 96 KiB budget. Resume returns to play.
 Pausing or losing focus clears held controls and cancels pending shots.
 Press or touch again to move or fire.
 
-In 0.5.0-alpha the player carries a pulse rifle. Left click or tap Fire for one
-pulse, or hold to repeat every 160 ms. Holding the right mouse button or Charge
-fills an amber ring in one second. Release to fire. Only a full charge breaks
-cargo. Shooting a lower box also destroys its load. Both touch buttons sit on
-the right, below the door control. See [ADR-0015](../adr/0015-pulse-rifle.md).
+Splitrail Overdrive carries 30 shots. Click or tap Fire for one cyan plasma bolt. Hold
+the right mouse button or Charge for three seconds to grow an amber ball at
+the muzzle. The rail covers spread and the cooling fins rise as the ball grows.
+Release at full charge to spend ten shots. Only the slower amber
+bolt breaks cargo on impact. Shooting a lower box also destroys its load.
+The rifle shows remaining shots and charge progress. Emptying it starts a
+three-second cooldown. Toggle the flashlight with F or Light and the side
+view with I or Inspect. Firing returns to aim. See [ADR-0017](../adr/0017-splitrail.md).
 
 In 0.4.0-alpha the corridor connects to an 8 m wide service bay. The lift door
 responds to E or a contextual touch button within 2.5 m of the doorway on either

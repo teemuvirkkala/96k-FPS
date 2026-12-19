@@ -18,6 +18,7 @@
 | [ADR-0014](0014-material-detail.md) | Reuse detail slopes at half frequency | Accepted |
 | [ADR-0015](0015-pulse-rifle.md) | Aim the pulse rifle against the rendered mesh | Accepted |
 | [ADR-0016](0016-compact-level-records.md) | Keep the seven crate placements procedural | Accepted |
+| [ADR-0017](0017-splitrail.md) | Trace Splitrail bolts over time | Accepted |
 
 Add a new file `NNNN-short-name.md` for each decision and a row here. Supersede a
 decision with a new one instead of rewriting it.

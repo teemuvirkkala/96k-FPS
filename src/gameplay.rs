@@ -2,71 +2,76 @@ use crate::*;
 /// Weapon timing is independent of rendering and receives every input edge
 /// with its browser timestamp, so a complete tap between frames is retained.
 pub struct Weapon {
-    firing: bool,
     charging: bool,
     charge_start: f32,
     pending: bool,
     pending_power: f32,
-    next: f32,
+    ammo: u32,
+    ready: f32,
 }
 
 impl Weapon {
     pub const fn new() -> Self {
         Self {
-            firing: false,
             charging: false,
             charge_start: 0.,
             pending: false,
             pending_power: 0.,
-            next: 0.,
+            ammo: 30,
+            ready: 0.,
         }
     }
 
     fn energy(elapsed: f32) -> f32 {
-        (elapsed / 1000.).clamp(0., 1.)
+        (elapsed / 3000.).clamp(0., 1.)
     }
 
     pub fn event(&mut self, kind: u32, at: f32) {
         if kind & 8 != 0 {
-            *self = Self::new();
+            self.pending = false;
+            self.charging = false;
         } else if kind & 1 != 0 {
             if kind & 2 != 0 {
+                if self.ammo < 10 || self.pending || self.charging {
+                    return;
+                }
                 self.charging = true;
                 self.charge_start = at;
-            } else {
-                self.firing = true;
-                if !self.charging && !self.pending {
-                    self.pending = true;
-                    self.pending_power = 0.;
-                }
+            } else if self.ammo > 0 && !self.charging && !self.pending {
+                self.pending = true;
+                self.pending_power = 0.;
             }
         } else if kind & 2 != 0 {
             if self.charging {
-                if kind & 4 == 0 {
-                    self.pending_power = Self::energy(at - self.charge_start);
+                if kind & 4 == 0 && at - self.charge_start >= 3000. {
+                    self.pending_power = 1.;
                     self.pending = true;
                 }
                 self.charging = false;
             }
-        } else {
-            self.firing = false;
         }
     }
 
-    // Bits: shot, last shot power (0..1000), current charge (0..1000).
+    // Bits 22..26 ammo, 21 shot, 11..20 power, 0..10 charge or remaining cooldown.
     pub fn update(&mut self, now: f32) -> u32 {
-        let shot = self.pending || (self.firing && !self.charging && now >= self.next);
-        let power = if shot && self.pending { self.pending_power } else { 0. };
+        if self.ammo == 0 && now >= self.ready {
+            self.ammo = 30;
+        }
+        let shot = self.pending;
+        let power = if shot { self.pending_power } else { 0. };
         if shot {
             self.pending = false;
-            self.next = now + 160.;
+            self.ammo -= if power == 1. { 10 } else { 1 };
+            if self.ammo == 0 { self.ready = now + 3000.; }
         }
-        let charge = if self.charging {
+        let charge = if self.ammo == 0 {
+            Self::energy(self.ready - now)
+        } else if self.charging {
             Self::energy(now - self.charge_start)
         } else {
             0.
         };
-        (shot as u32) << 21
+        self.ammo << 22 | (shot as u32) << 21
             | ((power.clamp(0., 1.) * 1000.) as u32) << 11
             | (charge * 1000.) as u32
     }
