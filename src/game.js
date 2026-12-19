@@ -228,6 +228,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     const fired = weapon & 1 << 21;
     const power = (weapon >>> 11 & 1023) / 1000;
     if (fired) {
+      input.audio.shot(power);
       input.kickPower = power;
       input.firedAt = reduced.matches ? -Infinity : now;
     }

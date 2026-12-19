@@ -5,9 +5,9 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.9.0-alpha** adds cracked ceiling lights and falling glass. The lift
-slides into a slot above the doorway. A High Power hit turns its lights red and
-jams it in place. Three High Power hits still destroy a door.
+**Version 0.10.0-alpha** adds synthesized rifle sounds and animation tracks.
+Choose **Mute sound** in the pause menu to silence the rifle.
+See [weapon recipes and inspection steps](docs/adr/0023-weapon-recipes.md).
 
 Each click launches one plasma bolt.
 The rifle holds 30 shots and cools for three seconds when empty.
@@ -30,11 +30,11 @@ A glowing edge spreads from the hit, vaporizing the box and its load as a small 
 
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
-| HTML + boot script | 763 | 763 |
-| JS + shaders | 45,347 | 19,804 |
-| wasm | 22,345 | 11,807 |
-| Payload (JS + wasm together) | 67,695 | 33,187 |
-| **dist/index.html** | | **33,950 (34.5% of the budget)** |
+| HTML + boot script | 764 | 764 |
+| JS + shaders | 46,812 | 20,506 |
+| wasm | 22,793 | 12,141 |
+| Payload (JS + wasm together) | 69,608 | 34,278 |
+| **dist/index.html** | | **35,042 (35.6% of the budget)** |
 
 For the first comparison, save the base revision's packed page outside `dist/` because it
 does not have a JSON report yet. Keep Node, rustup, npm dependencies and build options the

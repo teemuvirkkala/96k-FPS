@@ -16,6 +16,7 @@ unsafe extern "C" {
     safe fn sqrtf(x: f32) -> f32;
 }
 
+mod audio;
 mod gameplay;
 mod geometry;
 #[allow(dead_code)]

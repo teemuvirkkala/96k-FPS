@@ -36,7 +36,7 @@ single short level?
 |---|---|
 | WebGL2 or WebGPU | No driver or windowing code. Shaders are text and compress well. |
 | GPU-side generation | Noise, textures and even signed-distance-field geometry can be generated in shaders: a few hundred bytes of shader replaces KB of CPU code, and generation takes seconds instead of a minute. |
-| Web Audio | Oscillators, filters, convolution reverb and an `AudioWorklet` for a custom synth. |
+| Web Audio | Play reusable mono rifle buffers synthesized in Wasm after a gesture. See [ADR-0023](../adr/0023-weapon-recipes.md). |
 | Canvas 2D text | Fonts and text layout for menus and the HUD at no cost. Glyphs and emoji can also be stamped into textures (fonts differ between operating systems, so results vary). |
 | `DecompressionStream` | Built-in deflate in every major browser: the unpacker costs a few dozen bytes. |
 | Wasm floats are IEEE 754 | Generation gives the same result on every machine, as long as the generators do not call `Math.sin` and the like from JavaScript (whose precision differs between engines). Write those functions in wasm. |
