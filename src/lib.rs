@@ -1,8 +1,9 @@
 //! Deterministic game generator. The wasm instance is single-threaded and has
 //! no imports, so calls from JavaScript cannot re-enter an export.
-#![no_std]
+#![cfg_attr(not(test), no_std)]
 #![allow(non_snake_case)]
 
+#[cfg(not(test))]
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
     core::arch::wasm32::unreachable()
@@ -22,6 +23,7 @@ mod layout;
 mod lighting;
 mod materials;
 mod math;
+mod recipe;
 mod world;
 
 use geometry::*;

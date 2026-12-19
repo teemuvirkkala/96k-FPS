@@ -288,7 +288,8 @@ In 0.3.18-alpha, two 96 × 68 cm service panels bring the corridor to 4,878 vert
 The frames project 18 cm at (x, z) = (6, 4) and (−6, −4). Three or five steel fins
 sit between the frame and a recessed plate. These cuboids cast shadows and use the
 usual 2 m texture scale. They sit above the strip, outside the deck, so they add
-no collision rectangles or floor contacts.
+no collision rectangles or floor contacts. The frames share a 31-byte
+[mesh recipe](../adr/0018-mesh-recipes.md) while the fin count varies by placement.
 
 In 0.3.19-alpha a ladder cable tray runs above each row of lights at x = ±3 m, from end
 wall to end wall, bringing the corridor to 10,626 vertices. Each is 80 cm wide between
