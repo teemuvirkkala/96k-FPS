@@ -26,7 +26,8 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const O = compileProgram(gl, PV, PF), uT = gl.getUniformLocation(O, 'T'), uB = gl.getUniformLocation(O, 'B'),
       uK = gl.getUniformLocation(O, 'K');
 
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  const meshBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, meshBuffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(M, e.ptr(PTR_VERTICES), n * VERTEX_STRIDE), gl.STATIC_DRAW);
   [3, 3, 2, 1].reduce((o, s, i) => {
     gl.enableVertexAttribArray(i);
@@ -149,6 +150,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   // queries are reused, uniforms are read from F at an offset.
   const tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'), queries = [], spare = [];
   let last = 0, frames = 0, second = 0, worst = 0, gpu = 0, gpuFrames = 0;
+  const MESH = 1, CONTACT = 2, SHADOW = 4;
   const k = (a, b) => input.keys[a] || input.keys[b] ? 1 : 0;
   const loop = (now) => {
     if (!DIAGNOSTICS) requestAnimationFrame(loop);
@@ -179,6 +181,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     const lift = F[DOOR_HEIGHT];
     if (DIAGNOSTICS) globalThis.capture.camera(e, F, w / h);
     else e.frame(dt, sx, sz, input.lookX, input.lookY, w / h);
+    let changed = lift != F[DOOR_HEIGHT] ? SHADOW : 0;
     const weapon = e.weapon_update(now), shot = weapon >>> 21;
     const charge = (weapon & 2047) / 1000;
     if (charge != input.charge) input.dirty = true, input.charge = charge;
@@ -188,11 +191,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       const count = e.shoot(input.power);
       if (count) {
         n = count;
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(M, e.ptr(PTR_VERTICES), n * VERTEX_STRIDE));
-        gl.activeTexture(gl.TEXTURE5);
-        gl.texSubImage2D(D, 0, 0, 0, 256, 512, gl.RGBA, gl.UNSIGNED_BYTE,
-            new Uint8Array(M, e.ptr(PTR_CONTACT), 256 * 512 * 4));
-        shadows = 1;
+        changed |= MESH | CONTACT | SHADOW;
       }
     }
     const flash = Math.max(0, (input.until - now) / 120);
@@ -200,9 +199,23 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       drawGun(w, h, charge, flash, input.power);
       input.dirty = flash || charge > 0 && charge < 1;
     }
-    if (lift != F[DOOR_HEIGHT]) shadows = 1;
     input.setDoorPrompt(F[DOOR_ACTION]);
     input.consumeLook();
+
+    // Keep the Wasm world's changes independent of the action that caused them.
+    // Rust currently has a fixed 32,768-vertex backing array. Reallocate only
+    // when the mesh changes so the GPU store follows its current vertex count.
+    if (changed & MESH) {
+      if (n > 32768) throw new RangeError('mesh exceeds Wasm vertex capacity');
+      gl.bindBuffer(gl.ARRAY_BUFFER, meshBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(M, e.ptr(PTR_VERTICES), n * VERTEX_STRIDE), gl.DYNAMIC_DRAW);
+    }
+    if (changed & CONTACT) {
+      gl.activeTexture(gl.TEXTURE5);
+      gl.texSubImage2D(D, 0, 0, 0, 256, 512, gl.RGBA, gl.UNSIGNED_BYTE,
+          new Uint8Array(M, e.ptr(PTR_CONTACT), 256 * 512 * 4));
+    }
+    if (changed & SHADOW) shadows = 1;
 
     if (tq) {
       queries.push(spare.pop() || gl.createQuery());
