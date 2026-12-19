@@ -166,6 +166,8 @@ pub extern "C" fn ptr(i: i32) -> *mut u8 {
             PTR_DETAIL => (&raw mut (*s).detail).cast(),
             #[cfg(feature = "diagnostics")]
             PTR_HEIGHT => (&raw mut (*s).height).cast(),
+            // Unknown selectors historically alias contact, including height in production.
+            PTR_CONTACT => (&raw mut (*s).contact).cast(),
             _ => (&raw mut (*s).contact).cast(),
         }
     }
@@ -185,7 +187,11 @@ pub extern "C" fn shoot(power: f32) -> usize {
         let project = |j: usize| {
             let v = &s.verts[i + j];
             let y = v[1] + if v[8] == 6. { f[DOOR_HEIGHT] } else { 0. };
-            let row = |r: usize| f[r] * v[0] + f[r + FRAME_ROW_STRIDE] * y + f[r + 2 * FRAME_ROW_STRIDE] * v[2] + f[r + 3 * FRAME_ROW_STRIDE];
+            let row = |r: usize| {
+                let k = FRAME_VIEW_START + r;
+                f[k] * v[0] + f[k + FRAME_ROW_STRIDE] * y
+                    + f[k + 2 * FRAME_ROW_STRIDE] * v[2] + f[k + 3 * FRAME_ROW_STRIDE]
+            };
             [row(0), row(1), row(3)]
         };
         let (a, b, c) = (project(0), project(1), project(2));
@@ -199,7 +205,7 @@ pub extern "C" fn shoot(power: f32) -> usize {
             }
         }
     }
-    for j in 0..3 {
+    for j in 0..(HIT_Z - HIT_X + 1) {
         s.fr[HIT_X + j] = s.fr[FRAME_EYE_START + j] + nearest * s.fr[FRAME_VIEW_START + FRAME_ROW_STRIDE * j + 3];
     }
     if power < 1. {
@@ -308,9 +314,13 @@ pub extern "C" fn frame(
     fr[FRAME_EYE_START + 1] = ey;
     fr[FRAME_EYE_START + 2] = ez;
     fr[FRAME_EYE_START + 3] = t;
-    for i in 0..5 {
+    // Two equal banks of vec4s: position/radius, then color/intensity.
+    const BANK: usize = FRAME_LIGHTS_LEN / 2;
+    for i in 0..BANK / FRAME_ROW_STRIDE {
+        let pos = FRAME_LIGHTS_START + i * FRAME_ROW_STRIDE;
+        let color = pos + BANK;
         let p = lpos(i);
-        fr[FRAME_LIGHTS_START + 3 + i * 4] = RADIUS;
+        fr[pos + 3] = RADIUS;
         // A failing tube goes dark in bursts, panel and light together.
         let b = if i == 3 && rnd((t * 1.5) as i32, 1, 5) > 0.6 && rnd((t * 15.) as i32, 0, 5) > 0.5
         {
@@ -319,10 +329,10 @@ pub extern "C" fn frame(
             1.
         };
         for j in 0..3 {
-            fr[FRAME_LIGHTS_START + i * 4 + j] = p[j];
-            fr[FRAME_LIGHTS_START + 20 + i * 4 + j] = lcol(i)[j];
+            fr[pos + j] = p[j];
+            fr[color + j] = lcol(i)[j];
         }
-        fr[FRAME_LIGHTS_START + 23 + i * 4] = steady(i) * b;
+        fr[color + 3] = steady(i) * b;
     }
     fr.as_ptr()
 }

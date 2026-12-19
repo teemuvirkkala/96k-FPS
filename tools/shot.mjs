@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 import {mkdirSync, statSync, writeFileSync} from 'node:fs';
 import {server} from './serve.mjs';
-import {install} from './capture.mjs';
+import {install, layout} from './capture.mjs';
 
 const {chromium, devices} = createRequire(import.meta.url)('playwright');
 const out = new URL('../dist/shots/', import.meta.url).pathname;
@@ -22,7 +22,7 @@ if (process.argv.includes('--pipe-support-x')) {
   page.setDefaultTimeout(60000);
   page.on('pageerror', (e) => { failed = true; console.error('pipe-support-x page error:', e.message); });
   page.on('console', (m) => m.type() == 'error' && console.error('pipe-support-x console:', m.text()));
-  await page.addInitScript(install, {mode: 'baseline', side: 512, scale: 1, exportMaps: false});
+  await page.addInitScript(install, {layout, mode: 'baseline', side: 512, scale: 1, exportMaps: false});
   await page.goto(base + 'diagnostics/index.html');
   await page.waitForFunction(() => {
     const status = document.querySelector('#h').textContent;

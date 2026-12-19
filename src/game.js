@@ -216,7 +216,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       for (let i = 0; i < 5; i++) {
         gl.framebufferTextureLayer(FB, gl.DEPTH_ATTACHMENT, shadowTexture, 0, i);
         gl.clear(gl.DEPTH_BUFFER_BIT);
-        gl.uniform3fv(uQ, F, 20 + i * 4, 3);
+        gl.uniform3fv(uQ, F, FRAME_LIGHTS_START + i * FRAME_ROW_STRIDE, 3);
         gl.drawArrays(gl.TRIANGLES, 0, n);
       }
     }
