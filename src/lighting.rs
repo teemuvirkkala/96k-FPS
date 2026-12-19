@@ -102,8 +102,8 @@ fn cube(prev: &Grid, p: &Vec3, n: &Vec3, out: &mut Vec3) {
     }
 }
 
-impl State {
-    pub(super) fn gather(&mut self, bounce: bool) {
+impl Lighting {
+    pub(super) fn gather(&mut self, bounce: bool, mean: &[[f32; 6]; NMAT]) {
         for iz in 0..GZ {
             for iy in 0..GY {
                 for ix in 0..GX {
@@ -162,7 +162,7 @@ impl State {
                             cube(&self.prev, &h, &n, &mut e);
                         }
                         for j in 0..3 {
-                            let L = self.mean[m][j] * e[j] + self.mean[m][3 + j];
+                            let L = mean[m][j] * e[j] + mean[m][3 + j];
                             acc[j][0] += L;
                             for a in 0..3 {
                                 acc[j][a + 1] += L * d[a];

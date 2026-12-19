@@ -177,120 +177,124 @@ pub(super) fn wall_face(m: usize, x: f32, y: f32, h: &mut f32, colour: &mut [f32
 }
 
 // Runs the material program that starts at MATERIALS[pc].
-pub(super) fn run(s: &mut State, m: usize, mut pc: usize) {
-    s.col.fill([0.5; 3]);
-    let (alb, nrm, mean) = (&mut s.albedo[m], &mut s.normals[m], &mut s.mean[m]);
-    for i in 0..TP {
-        alb[i][3] = 0;
-        nrm[i][2] = 0;
-        nrm[i][3] = 0;
-    }
-    let reg = &mut s.reg;
-    while MATERIALS[pc] != END {
-        let op = MATERIALS[pc];
-        // The op's bytes, read past its end as zeros.
-        let mut a = [0u8; 8];
-        for k in 0..8 {
-            a[k] = *MATERIALS.get(pc + 1 + k).unwrap_or(&0);
+impl Materials {
+    pub(super) fn run(&mut self, m: usize, mut pc: usize) {
+        self.col.fill([0.5; 3]);
+        self.mean[m] = [0.; 6];
+        let (alb, nrm, mean) = (&mut self.albedo[m], &mut self.normals[m], &mut self.mean[m]);
+        for i in 0..TP {
+            alb[i][3] = 0;
+            nrm[i][2] = 0;
+            nrm[i][3] = 0;
         }
-        // Only the 2 by 2 panel masks change. Keep the grime gradient,
-        // edge widths and slot pitch in the original 2 m texture space.
-        if m >= 8 && op == BRICK && a[1] == 2 && a[2] == 2 {
-            a[1] = if m == 8 { 2 } else { 1 };
-            a[2] = 1;
-        }
-        let r = |k: usize| a[k] as usize & 7; // register operand
-        let (d, r1, r2, r3) = (r(0), r(1), r(2), r(3));
-        let p = &[a[1], a[2], a[3], a[4], a[5], a[6], a[7]];
-        if op == NORMAL && (m == 1 || m >= 8) {
-            let unit = RECIPE_SIZE / TS as f32;
-            for i in 0..TP {
-                wall_face(
-                    m,
-                    ((i % TS) as f32 + 0.5) * unit,
-                    ((i / TS) as f32 + 0.5) * unit,
-                    &mut reg[d][i],
-                    &mut s.col[i],
-                );
+        let reg = &mut self.reg;
+        while MATERIALS[pc] != END {
+            let op = MATERIALS[pc];
+            // The op's bytes, read past its end as zeros.
+            let mut a = [0u8; 8];
+            for k in 0..8 {
+                a[k] = *MATERIALS.get(pc + 1 + k).unwrap_or(&0);
             }
+            // Only the 2 by 2 panel masks change. Keep the grime gradient,
+            // edge widths and slot pitch in the original 2 m texture space.
+            if m >= 8 && op == BRICK && a[1] == 2 && a[2] == 2 {
+                a[1] = if m == 8 { 2 } else { 1 };
+                a[2] = 1;
+            }
+            let r = |k: usize| a[k] as usize & 7; // register operand
+            let (d, r1, r2, r3) = (r(0), r(1), r(2), r(3));
+            let p = &[a[1], a[2], a[3], a[4], a[5], a[6], a[7]];
+            if op == NORMAL && (m == 1 || m >= 8) {
+                let unit = RECIPE_SIZE / TS as f32;
+                for i in 0..TP {
+                    wall_face(
+                        m,
+                        ((i % TS) as f32 + 0.5) * unit,
+                        ((i / TS) as f32 + 0.5) * unit,
+                        &mut reg[d][i],
+                        &mut self.col[i],
+                    );
+                }
+            }
+            for i in 0..TP {
+                let (px, py) = (i % TS, i / TS);
+                let (x, y) = ((px as f32 + 0.5) / TS as f32, (py as f32 + 0.5) / TS as f32);
+                let c = &mut self.col[i];
+                match op {
+                    NOISE => reg[d][i] = noise(x, y, a[1] as i32, a[2] as i32, a[3] as u32),
+                    CELLS => reg[d][i] = cells(x, y, a[1] as i32, a[2] as i32, a[3] as u32),
+                    // Keep the vent mask on square plates only.
+                    BRICK if m >= 8 && p[5] != 0 && p[1] == 1 => reg[d][i] = 0.,
+                    BRICK => reg[d][i] = brick(x, y, p),
+                    ADD => reg[d][i] = reg[r1][i] + reg[r2][i],
+                    MUL => reg[d][i] = reg[r1][i] * reg[r2][i],
+                    MIX => reg[d][i] = lerp(reg[r1][i], reg[r2][i], reg[r3][i]),
+                    SB => {
+                        reg[d][i] =
+                            sat(reg[r1][i] * a[2] as i8 as f32 / 8.0 + a[3] as i8 as f32 / 32.0)
+                    }
+                    // Towards the constant a[2] / 255 where the mask r1 is 1.
+                    TO => reg[d][i] = lerp(reg[d][i], a[2] as f32 / 255.0, sat(reg[r1][i])),
+                    COLOR | PAINT => {
+                        let k = if op == PAINT { 2 } else { 1 };
+                        let t = sat(reg[d][i]);
+                        let mask = if op == PAINT { sat(reg[r1][i]) } else { 1.0 };
+                        for j in 0..3 {
+                            c[j] = lerp(
+                                c[j],
+                                lerp(a[k + j] as f32, a[k + j + 3] as f32, t) / 255.0,
+                                mask,
+                            );
+                        }
+                    }
+                    SHADE => {
+                        for j in 0..3 {
+                            c[j] *= reg[d][i];
+                        }
+                    }
+                    GLOSS => alb[i][3] = (sat(reg[d][i]) * 255.0) as u8,
+                    EMIT => nrm[i][3] = (sat(reg[d][i]) * 255.0) as u8,
+                    METAL => nrm[i][2] = (sat(reg[d][i]) * 255.0) as u8,
+                    NORMAL => {
+                        // A texel step shrinks as resolution rises. Keep the same slope per tile.
+                        let k = a[1] as f32 / 8.0 * TS as f32 / RECIPE_SIZE;
+                        let h = &reg[d];
+                        #[cfg(feature = "diagnostics")]
+                        {
+                            // Later instructions may overwrite this register.
+                            self.height[m][i] = h[i];
+                        }
+                        let dx = h[py * TS + (px + 1) % TS] - h[py * TS + (px + TS - 1) % TS];
+                        let dy = h[(py + 1) % TS * TS + px] - h[(py + TS - 1) % TS * TS + px];
+                        let (nx, ny) = (-dx * k, -dy * k);
+                        let l = 1.0 / sqr(nx * nx + ny * ny + 1.0);
+                        nrm[i][0] = ((nx * l * 0.5 + 0.5) * 255.0) as u8;
+                        nrm[i][1] = ((ny * l * 0.5 + 0.5) * 255.0) as u8;
+                    }
+                    // Parallel lines kx * x + ky * y = integer: 0 on a line, 1 halfway between.
+                    STRIPE => {
+                        let t = fra(x * a[1] as i8 as f32 + y * a[2] as i8 as f32);
+                        reg[d][i] = 2.0 * mn(t, 1.0 - t);
+                    }
+                    // n x n grid of dots: 0 at a dot's centre, 1 halfway to the next.
+                    DOTS => {
+                        let u = fra(x * a[1] as f32) - 0.5;
+                        let v = fra(y * a[1] as f32) - 0.5;
+                        reg[d][i] = 2.0 * sqr(u * u + v * v);
+                    }
+                    _ => {}
+                }
+            }
+            pc += PARAM_COUNT[op as usize] as usize + 1;
         }
         for i in 0..TP {
-            let (px, py) = (i % TS, i / TS);
-            let (x, y) = ((px as f32 + 0.5) / TS as f32, (py as f32 + 0.5) / TS as f32);
-            let c = &mut s.col[i];
-            match op {
-                NOISE => reg[d][i] = noise(x, y, a[1] as i32, a[2] as i32, a[3] as u32),
-                CELLS => reg[d][i] = cells(x, y, a[1] as i32, a[2] as i32, a[3] as u32),
-                // Keep the vent mask on square plates only.
-                BRICK if m >= 8 && p[5] != 0 && p[1] == 1 => reg[d][i] = 0.,
-                BRICK => reg[d][i] = brick(x, y, p),
-                ADD => reg[d][i] = reg[r1][i] + reg[r2][i],
-                MUL => reg[d][i] = reg[r1][i] * reg[r2][i],
-                MIX => reg[d][i] = lerp(reg[r1][i], reg[r2][i], reg[r3][i]),
-                SB => {
-                    reg[d][i] = sat(reg[r1][i] * a[2] as i8 as f32 / 8.0 + a[3] as i8 as f32 / 32.0)
-                }
-                // Towards the constant a[2] / 255 where the mask r1 is 1.
-                TO => reg[d][i] = lerp(reg[d][i], a[2] as f32 / 255.0, sat(reg[r1][i])),
-                COLOR | PAINT => {
-                    let k = if op == PAINT { 2 } else { 1 };
-                    let t = sat(reg[d][i]);
-                    let mask = if op == PAINT { sat(reg[r1][i]) } else { 1.0 };
-                    for j in 0..3 {
-                        c[j] = lerp(
-                            c[j],
-                            lerp(a[k + j] as f32, a[k + j + 3] as f32, t) / 255.0,
-                            mask,
-                        );
-                    }
-                }
-                SHADE => {
-                    for j in 0..3 {
-                        c[j] *= reg[d][i];
-                    }
-                }
-                GLOSS => alb[i][3] = (sat(reg[d][i]) * 255.0) as u8,
-                EMIT => nrm[i][3] = (sat(reg[d][i]) * 255.0) as u8,
-                METAL => nrm[i][2] = (sat(reg[d][i]) * 255.0) as u8,
-                NORMAL => {
-                    // A texel step shrinks as resolution rises. Keep the same slope per tile.
-                    let k = a[1] as f32 / 8.0 * TS as f32 / RECIPE_SIZE;
-                    let h = &reg[d];
-                    #[cfg(feature = "diagnostics")]
-                    {
-                        // Later instructions may overwrite this register.
-                        s.height[m][i] = h[i];
-                    }
-                    let dx = h[py * TS + (px + 1) % TS] - h[py * TS + (px + TS - 1) % TS];
-                    let dy = h[(py + 1) % TS * TS + px] - h[(py + TS - 1) % TS * TS + px];
-                    let (nx, ny) = (-dx * k, -dy * k);
-                    let l = 1.0 / sqr(nx * nx + ny * ny + 1.0);
-                    nrm[i][0] = ((nx * l * 0.5 + 0.5) * 255.0) as u8;
-                    nrm[i][1] = ((ny * l * 0.5 + 0.5) * 255.0) as u8;
-                }
-                // Parallel lines kx * x + ky * y = integer: 0 on a line, 1 halfway between.
-                STRIPE => {
-                    let t = fra(x * a[1] as i8 as f32 + y * a[2] as i8 as f32);
-                    reg[d][i] = 2.0 * mn(t, 1.0 - t);
-                }
-                // n x n grid of dots: 0 at a dot's centre, 1 halfway to the next.
-                DOTS => {
-                    let u = fra(x * a[1] as f32) - 0.5;
-                    let v = fra(y * a[1] as f32) - 0.5;
-                    reg[d][i] = 2.0 * sqr(u * u + v * v);
-                }
-                _ => {}
+            for j in 0..3 {
+                let v = sat(self.col[i][j]);
+                let l = v * v / TP as f32; // v squared: close enough to sRGB decoding
+                alb[i][j] = (v * 255.0) as u8;
+                mean[j] += l * (1.0 - nrm[i][2] as f32 / 510.0); // metal reflects half of it diffusely here
+                mean[3 + j] += l * nrm[i][3] as f32 * (4.0 / 255.0); // as room.frag: colour x emission x 4
             }
-        }
-        pc += PARAM_COUNT[op as usize] as usize + 1;
-    }
-    for i in 0..TP {
-        for j in 0..3 {
-            let v = sat(s.col[i][j]);
-            let l = v * v / TP as f32; // v squared: close enough to sRGB decoding
-            alb[i][j] = (v * 255.0) as u8;
-            mean[j] += l * (1.0 - nrm[i][2] as f32 / 510.0); // metal reflects half of it diffusely here
-            mean[3 + j] += l * nrm[i][3] as f32 * (4.0 / 255.0); // as room.frag: colour x emission x 4
         }
     }
 }
@@ -444,34 +448,36 @@ pub(super) fn pixel(x: i32, y: i32) -> usize {
     ((x & 255) + (y & 255) * 256) as usize
 }
 
-pub(super) fn make_detail(s: &mut State) {
-    let h = &mut s.reg[0];
-    for i in 0..65536 {
-        h[i] = 0.45 + 0.1 * rnd(i as i32, 0, 1);
-    }
-    for i in 0..640 {
-        // Short, isolated pits and longer scored lines of varying depth.
-        let (mut x, mut y) = (256.0 * rnd(i, 1, 1), 256.0 * rnd(i, 2, 1));
-        let (a, depth) = (2.0 * PI * rnd(i, 3, 1), 0.12 + 0.3 * rnd(i, 4, 1));
-        let len = if i < 48 {
-            8 + (48.0 * rnd(i, 5, 1)) as i32
-        } else {
-            1
-        };
-        for _ in 0..len {
-            let p = pixel(flo(x) as i32, flo(y) as i32);
-            h[p] = mn(h[p], 0.5 - depth);
-            x += cs(a);
-            y += sn(a);
+impl Materials {
+    pub(super) fn make_detail(&mut self) {
+        let h = &mut self.reg[0];
+        for i in 0..65536 {
+            h[i] = 0.45 + 0.1 * rnd(i as i32, 0, 1);
         }
-    }
-    for i in 0..65536 {
-        let (x, y) = ((i % 256) as i32, (i / 256) as i32);
-        s.detail[i] = [
-            (255.0 * (0.5 + h[pixel(x - 1, y)] - h[pixel(x + 1, y)])) as u8,
-            (255.0 * (0.5 + h[pixel(x, y - 1)] - h[pixel(x, y + 1)])) as u8,
-            (255.0 * h[i]) as u8,
-            255,
-        ];
+        for i in 0..640 {
+            // Short, isolated pits and longer scored lines of varying depth.
+            let (mut x, mut y) = (256.0 * rnd(i, 1, 1), 256.0 * rnd(i, 2, 1));
+            let (a, depth) = (2.0 * PI * rnd(i, 3, 1), 0.12 + 0.3 * rnd(i, 4, 1));
+            let len = if i < 48 {
+                8 + (48.0 * rnd(i, 5, 1)) as i32
+            } else {
+                1
+            };
+            for _ in 0..len {
+                let p = pixel(flo(x) as i32, flo(y) as i32);
+                h[p] = mn(h[p], 0.5 - depth);
+                x += cs(a);
+                y += sn(a);
+            }
+        }
+        for i in 0..65536 {
+            let (x, y) = ((i % 256) as i32, (i / 256) as i32);
+            self.detail[i] = [
+                (255.0 * (0.5 + h[pixel(x - 1, y)] - h[pixel(x + 1, y)])) as u8,
+                (255.0 * (0.5 + h[pixel(x, y - 1)] - h[pixel(x, y + 1)])) as u8,
+                (255.0 * h[i]) as u8,
+                255,
+            ];
+        }
     }
 }

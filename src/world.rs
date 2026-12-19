@@ -28,20 +28,20 @@ pub(super) const DESTROY: [u32; 7] = [
 impl State {
     // Draw objects first so depth testing skips hidden shell fragments.
     pub(super) fn rebuild(&mut self) {
-        self.nv = 0;
-        self.nfeet = 0;
-        self.nsolid = 0;
-        self.npl = 0;
+        self.mesh.nv = 0;
+        self.collision.nfeet = 0;
+        self.collision.nsolid = 0;
+        self.lighting.npl = 0;
         self.build();
-        self.bake_contact();
+        self.collision.bake_contact();
     }
 
     fn crate_box(&mut self, id: usize, x: f32, y: f32, z: f32, X: f32, Y: f32, Z: f32, flags: i32) {
-        let start = self.nv;
-        if self.destroyed & (1 << id) == 0 {
+        let start = self.mesh.nv;
+        if self.door.destroyed & (1 << id) == 0 {
             self.cuboid(x, y, z, X, Y, Z, 5, -1, 5, flags);
         }
-        self.cargo[id] = (start, self.nv);
+        self.mesh.cargo[id] = (start, self.mesh.nv);
     }
 
     fn service_bay(&mut self) {
@@ -80,7 +80,7 @@ impl State {
         for i in -1..=1 {
             // ribs on buttresses
             let z = i as f32 * 8.;
-            self.np = 0;
+            self.mesh.np = 0;
             self.upper(2, 0);
             self.sweep(z - 0.3, z + 0.3, 0.35);
             self.cuboid(
@@ -107,8 +107,10 @@ impl State {
                 2,
                 SOLID | REST | BV2,
             );
-            self.foot(RW - 0.35, 1.2, z - 0.3, RW, 1.2, z + 0.3); // the rib, on the buttress
-            self.foot(-RW, 1.2, z - 0.3, -RW + 0.35, 1.2, z + 0.3);
+            self.collision
+                .foot(RW - 0.35, 1.2, z - 0.3, RW, 1.2, z + 0.3); // the rib, on the buttress
+            self.collision
+                .foot(-RW, 1.2, z - 0.3, -RW + 0.35, 1.2, z + 0.3);
         }
         for i in 0..4 {
             // light fixtures, hung from the vault
@@ -175,7 +177,7 @@ impl State {
             }
             for i in 0..3 {
                 let r = 0.022 + 0.008 * i as f32;
-                self.np = 0;
+                self.mesh.np = 0;
                 self.arc(
                     c - 0.2 + 0.17 * i as f32,
                     4.98 + r,
@@ -223,7 +225,7 @@ impl State {
             [-5.2, 0.55, 0.18],
         ];
         for p in pipes {
-            self.np = 0;
+            self.mesh.np = 0;
             self.arc(p[0], p[1], p[2], p[2], PI / 2., PI * 2.5, 10, 3, -1.); // v = 0 on top
             self.sweep(-RZ, RZ, 0.);
         }
@@ -266,7 +268,7 @@ impl State {
         self.crate_box(6, 3.3, 0., 8.6, 4.3, 1., 9.6, k);
 
         // The corridor shell, counter-clockwise seen from +z, so normals point in.
-        self.np = 0;
+        self.mesh.np = 0;
         self.line(-FW, 0., FW, 0., 0);
         self.line(FW, 0., RW, 1., 2);
         self.line(RW, 1., RW, 1.12, 7);
@@ -275,8 +277,8 @@ impl State {
         self.line(-RW, 1., -FW, 0., 2);
         self.sweep(-RZ, RZ, 0.);
 
-        for i in 1..self.np {
-            let (a, b) = (self.pr[i - 1], self.pr[i]);
+        for i in 1..self.mesh.np {
+            let (a, b) = (self.mesh.pr[i - 1], self.mesh.pr[i]);
             if b.start {
                 continue;
             }
@@ -289,8 +291,9 @@ impl State {
                 continue;
             }
             // Plane point, inward normal, material and segment length for the bake.
-            self.pl[self.npl] = [a.x, a.y, -(b.y - a.y) / l, (b.x - a.x) / l, a.m as f32, l];
-            self.npl += 1;
+            self.lighting.pl[self.lighting.npl] =
+                [a.x, a.y, -(b.y - a.y) / l, (b.x - a.x) / l, a.m as f32, l];
+            self.lighting.npl += 1;
         }
     }
     // ---------------------------------------------------------------- contact map
@@ -306,6 +309,9 @@ impl State {
     //      samples 5 cm out along the normal, onto the surface they stand on.
     // Signed distances (the union's is the minimum) interpolate through 0 exactly
     // at an edge, so the linear filter adds no halo.
+}
+
+impl Collision {
     fn bake_contact(&mut self) {
         for i in 0..CW * CH {
             let x = ((i % CW) as f32 + 0.5) * 0.05 - 6.4;

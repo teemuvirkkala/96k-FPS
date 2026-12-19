@@ -17,11 +17,14 @@ pub(super) fn dist(a: Pt, b: Pt) -> f32 {
     sqr(dx * dx + dy * dy)
 }
 
-impl State {
+impl Collision {
     pub(super) fn foot(&mut self, x: f32, y: f32, z: f32, X: f32, Y: f32, Z: f32) {
         self.feet[self.nfeet] = [x, y, z, X, Y, Z];
         self.nfeet += 1;
     }
+}
+
+impl Mesh {
     // Wind the two triangles towards the first vertex normal.
     pub(super) fn quad(&mut self, c: &[[f32; 9]; 4]) {
         let mut e = [[0.; 3]; 2];
@@ -39,6 +42,13 @@ impl State {
             self.verts[self.nv] = c[k];
             self.nv += 1;
         }
+    }
+}
+
+impl State {
+    // Geometry assembly spans mesh and collision storage; quad itself belongs to Mesh.
+    pub(super) fn quad(&mut self, c: &[[f32; 9]; 4]) {
+        self.mesh.quad(c);
     }
     // Negative material numbers omit a face. A chamfer trims the sides, cuts
     // the caps' corners (each cap becomes three quads) and adds a narrow face
@@ -60,11 +70,11 @@ impl State {
         let lo = [x, y, z];
         let hi = [X, Y, Z];
         if flags & SOLID != 0 {
-            self.solid[self.nsolid] = [x, z, X, Z];
-            self.nsolid += 1;
+            self.collision.solid[self.collision.nsolid] = [x, z, X, Z];
+            self.collision.nsolid += 1;
         }
         if flags & REST != 0 {
-            self.foot(x, y, z, X, Y, Z);
+            self.collision.foot(x, y, z, X, Y, Z);
         }
         let b = mn((flags >> 4) as f32 * 0.02, 0.25 * mn(X - x, Z - z));
         let uv = |p: &[f32; 3], j: usize| {
@@ -164,7 +174,7 @@ impl State {
         }
     }
     pub(super) fn add(&mut self, x: f32, y: f32, nx: f32, ny: f32, m: i32, start: bool) {
-        self.pr[self.np] = Pt {
+        self.mesh.pr[self.mesh.np] = Pt {
             x,
             y,
             nx,
@@ -173,7 +183,7 @@ impl State {
             start,
             v: 0.,
         };
-        self.np += 1;
+        self.mesh.np += 1;
     }
     pub(super) fn line(&mut self, x: f32, y: f32, X: f32, Y: f32, m: i32) {
         let dx = X - x;
@@ -206,29 +216,29 @@ impl State {
     // Fit whole tiles across each smooth strip. Offset ribs also need end caps.
     pub(super) fn sweep(&mut self, z0: f32, z1: f32, d: f32) {
         let mut i = 0;
-        while i < self.np {
+        while i < self.mesh.np {
             let mut j = i + 1;
             let mut len = 0.;
-            while j < self.np && !self.pr[j].start {
-                len += dist(self.pr[j - 1], self.pr[j]);
-                self.pr[j].v = len;
+            while j < self.mesh.np && !self.mesh.pr[j].start {
+                len += dist(self.mesh.pr[j - 1], self.mesh.pr[j]);
+                self.mesh.pr[j].v = len;
                 j += 1;
             }
             let scale = mx(1., flo(len * 0.5 + 0.5)) / len;
             for q in i..j {
-                self.pr[q].v *= scale;
+                self.mesh.pr[q].v *= scale;
             }
             i = j;
         }
-        for i in 1..self.np {
-            if self.pr[i].start {
+        for i in 1..self.mesh.np {
+            if self.mesh.pr[i].start {
                 continue;
             }
-            let m = self.pr[i - 1].m as f32;
+            let m = self.mesh.pr[i - 1].m as f32;
             for face in 0..if d == 0. { 1 } else { 3 } {
                 let mut c = [[0.; 9]; 4];
                 for k in 0..4 {
-                    let p = self.pr[i - 1 + (k == 1 || k == 2) as usize];
+                    let p = self.mesh.pr[i - 1 + (k == 1 || k == 2) as usize];
                     let o = if face == 0 || k >= 2 { d } else { 0. };
                     let x = p.x + p.nx * o;
                     let y = p.y + p.ny * o;
@@ -257,7 +267,7 @@ impl State {
     // annular end faces join its radius to the larger outer profile.
     pub(super) fn pipe_collar(&mut self, x: f32, y: f32, r: f32, z0: f32, z1: f32, m: i32) {
         let outer = r + 0.02;
-        self.np = 0;
+        self.mesh.np = 0;
         self.arc(x, y, outer, outer, PI / 2., PI * 2.5, 10, m, -1.);
         self.sweep(z0, z1, 0.);
         // The support closes the end at z0; cap only the exposed end.
