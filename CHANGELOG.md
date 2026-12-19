@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.2-alpha
+
+- Add a left-thumb Normal/High Power switch, move the contextual door button above Fire,
+  and let touch players aim while firing the selected shot.
+
 ## 0.7.1-alpha
 
 - Vaporize cargo from the charged bolt's impact point with a glowing edge and rising steam.

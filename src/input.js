@@ -33,6 +33,8 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
     .bar,.pad{display:flex;gap:6px}
     .bar{left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top))}
     #d{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));padding:12px 4px;font-size:12px}
+    .door{position:fixed;right:calc(9vw + env(safe-area-inset-right));bottom:calc(12vh + 104px + env(safe-area-inset-bottom));padding:4px}
+    .power{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:calc(12vh + 118px + env(safe-area-inset-bottom));min-width:72px;max-width:112px;padding:4px;font-size:12px;line-height:1.15}
     #h{top:56px;pointer-events:none}
     .pad{bottom:max(8px,env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left))}
     .status:empty{border:0;padding:0}
@@ -44,11 +46,12 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
     @media(max-width:359px){#d{font-size:11px}.bar{gap:4px}}
     [hidden]{display:none!important}
   `;
-  let normal = false, tap = false, seen = false;
+  let tap = false, seen = false;
   try {
     const saved = JSON.parse(localStorage.trigger);
-    if (typeof saved[0] != "boolean" || typeof saved[1] != "boolean") throw Error();
-    [normal, tap] = saved;
+    if (saved.length == 2 && typeof saved[1] == "boolean") tap = saved[1];
+    else if (saved.length == 1 && typeof saved[0] == "boolean") tap = saved[0];
+    else throw Error();
     seen = true;
   } catch {}
   const bar = add('div'), pad = add('div'), status = add('div');
@@ -58,25 +61,25 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   const menu = add('dialog');
   menu.setAttribute('aria-label', 'Pause');
   menu.innerHTML = `<b>96K-FPS / PAUSED</b>
-    <label>Trigger <select><option>Unified</option><option>Normal</option></select></label>
-    Drag Fire to aim. Unified: tap for one bolt or hold 3 seconds until Ready and release (10 rounds). Early release cancels. Normal: release for one bolt after any hold. Slide to Cancel to abort.
+    Drag Fire to aim and release to shoot. The left-side Power switch selects Normal (one round) or High Power (ten rounds). Hold Fire for three seconds until Ready for High Power. Cancel a drag by sliding onto Cancel before release.
     <label><input type=checkbox> Tap controls</label>
-    Toggle movement or Stop. Aim in steps. Choose Single or Charged. Press Fire to charge and again at Ready to release.
+    Toggle movement or Stop. Aim in steps. For High Power, activate Fire once to charge and again at Ready to release.
     <h2>About</h2>We count every byte in the final HTML including the loader, code and shaders. ${bytes} of 98,304 bytes.<p></p>`;
-  const mode = menu.querySelector('select'), option = menu.querySelector('input');
-  mode.selectedIndex = +normal;
+  const option = menu.querySelector('input');
   option.checked = tap;
   const pause = button('II', showMenu, bar);
   pause.setAttribute('aria-label', 'Pause');
-  const action = button('', () => e.interact(), bar);
+  const action = button('', () => e.interact(), navigator.maxTouchPoints ? document.body : bar);
+  if (navigator.maxTouchPoints) action.className = 'door';
   action.hidden = true;
   const cancel = button('Cancel', () => abort(), bar);
   cancel.hidden = true;
   const stick = add('div'), knob = add('div', stick);
   stick.className = 'stick';
   stick.hidden = true;
-  // owner is a mouse button number, the draggable trigger, or the tap panel.
-  let prompt = 0, movement = 0, latched = 0, owner, start, single, relock, charged = false;
+  // owner is a mouse button number or the draggable trigger.
+  let prompt = 0, movement = 0, latched = 0, owner, relock, highPower = false, powerAtStart = false;
+  let start = 0, tapCharging = false;
   let notice = '', noticeUntil = 0;
   function announce(message) {
     notice = message;
@@ -95,10 +98,10 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
       action.textContent = (navigator.maxTouchPoints ? '' : '[E] ') + (prompt > 0 ? 'Open' : 'Close');
     },
     feedback(now, ammo, value) {
-      const aiming = owner === fire && !single;
-      const charge = ammo && aiming && now - start < TAP_MS ? 0 : value;
+      const charging = tapCharging || owner === fire && powerAtStart;
+      const charge = ammo && charging && now - start < TAP_MS ? 0 : value;
       const message = !ammo ? 'Cooling' : charge == 1 ? 'Ready' : charge ? 'Charging' :
-        (aiming || owner === pad) && ammo < 10 ? 'Need 10' : now < noticeUntil ? notice : '';
+        charging && ammo < 10 ? 'Need 10' : now < noticeUntil ? notice : '';
       // The tap panel can cover the rifle's ammo readout in portrait.
       const text = tap ? ammo + ' / 30' + (message ? ' · ' + message : '') : message;
       if (status.textContent != text) status.textContent = text;
@@ -109,13 +112,15 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
     input.dirty = true;
     e.weapon_event(kind, performance.now());
   };
-  const primary = () => { send(1); send(0); };
   function abort() {
-    if (owner === pad || (owner === fire && !single)) send(6);
+    if (tapCharging || owner === fire && powerAtStart) send(6);
+    tapCharging = false;
+    powerAtStart = false;
     if (owner === fire) delete touches[triggerId];
-    if (owner === pad || owner === fire) owner = null;
+    if (owner === fire) owner = null;
     cancel.hidden = true;
     cancel.className = '';
+    fire.textContent = fireLabel();
   }
   const directions = ['Right','Left','Forward','Back'].map((name, i) =>
     button(name, () => latch(latched ^ 1 << i), pad));
@@ -130,26 +135,45 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
       input.lookY += y * .06;
     }, pad).setAttribute('aria-label', 'Aim ' + (x ? x < 0 ? 'left' : 'right' : y < 0 ? 'up' : 'down'));
   }
-  const selector = button('Charged', () => {
-    abort();
-    charged = !charged;
-    selector.setAttribute('aria-pressed', charged);
-    announce(charged ? 'Charged' : 'Single');
-    fire.textContent = charged ? 'Fire charged' : 'Fire single';
-  }, pad);
-  function activate() {
-    if (owner === pad) {
-      send(2);
-      owner = null;
-      cancel.hidden = true;
-    } else if (owner == null) {
-      returnToAim();
-      if (tap && charged && input.ammo >= 10) {
-        owner = pad;
-        cancel.hidden = false;
+  function shootSelected() {
+    if (highPower) {
+      if (!tapCharging) {
+        if (input.ammo < 10) return announce('Need 10');
+        tapCharging = true;
+        start = performance.now();
         send(3);
-      } else if (!tap || !charged) primary();
-      else announce('Need 10');
+        cancel.hidden = false;
+      } else {
+        send(2);
+        if (performance.now() - start < 3000) announce('Charge cancelled');
+        tapCharging = false;
+        cancel.hidden = true;
+      }
+    } else if (!tapCharging) send(1);
+    fire.textContent = fireLabel();
+  }
+  const power = button('', () => {
+    if (tapCharging) abort();
+    highPower = !highPower;
+    power.setAttribute('aria-pressed', highPower);
+    power.setAttribute('aria-label', 'Rifle power: ' + (highPower ? 'High Power' : 'Normal'));
+    power.textContent = highPower ? 'Power\nHigh Power' : 'Power\nNormal';
+    announce(highPower ? 'High Power selected' : 'Normal selected');
+    fire.textContent = fireLabel();
+  }, document.body);
+  power.className = 'power';
+  power.setAttribute('aria-pressed', false);
+  power.setAttribute('aria-label', 'Rifle power: Normal');
+  power.hidden = !navigator.maxTouchPoints;
+  power.textContent = 'Power\nNormal';
+  function fireLabel() {
+    if (tapCharging) return 'Release High Power';
+    return tap ? 'Fire ' + (highPower ? 'High Power' : 'Normal') : 'Fire\n' + (highPower ? 'High\nPower' : 'Normal');
+  }
+  function activate() {
+    if (owner == null) {
+      returnToAim();
+      shootSelected();
     }
   }
   const fire = button('Fire', ev => {
@@ -163,9 +187,7 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
     for (const b of pad.children) b.hidden = !tap && !tools.includes(b);
     fire.id = tap ? '' : 'fire';
     (tap ? pad : document.body).append(fire);
-    fire.textContent = tap ? 'Fire single' : 'Fire\n' + (normal ? 'Normal' : 'Unified');
-    charged = false;
-    selector.setAttribute('aria-pressed', false);
+    fire.textContent = fireLabel();
     latch(0);
   }
   layout();
@@ -181,9 +203,7 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
     stick.hidden = true;
     status.textContent = '';
     noticeUntil = input.until = input.charge = 0;
-    charged = false;
-    selector.setAttribute('aria-pressed', false);
-    if (tap) fire.textContent = 'Fire single';
+    if (tap) fire.textContent = fireLabel();
     send(8);
   }
   window.onblur = window.onpagehide = reset;
@@ -194,7 +214,7 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
     resetStats();
     if (document.pointerLockElement) document.exitPointerLock();
     menu.showModal();
-    mode.focus();
+    option.focus();
   }
   document.onpointerlockchange = () => {
     if (document.pointerLockElement == c) relock = true;
@@ -202,12 +222,11 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   };
   c.tabIndex = 0;
   function resume() {
-    normal = mode.selectedIndex == 1;
     tap = option.checked;
-    try { localStorage.trigger = JSON.stringify([normal,tap]); } catch {}
+    try { localStorage.trigger = JSON.stringify([tap]); } catch {}
     layout();
     menu.close();
-    announce(tap ? 'Tap controls' : normal ? 'Normal' : 'Unified');
+    announce(tap ? 'Tap controls' : 'Drag Fire to aim');
     c.focus();
     if (relock && !tap) c.requestPointerLock()?.catch(() => {});
     relock = false;
@@ -284,12 +303,14 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
       ev.preventDefault();
       owner = fire;
       triggerId = id;
-      single = normal;
+      powerAtStart = highPower;
       start = performance.now();
       returnToAim();
       cancel.hidden = false;
-      // A primary down immediately queues a shot. Start only secondary here.
-      if (!single) send(3);
+      if (powerAtStart) {
+        if (input.ammo < 10) announce('Need 10');
+        else send(3);
+      }
     } else if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
     // The screenshot tool dispatches synthetic events with no active pointer.
     if (ev.isTrusted !== false) surface.setPointerCapture(id);
@@ -327,11 +348,12 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
     if (t[4]) stick.hidden = true;
     if (owner !== fire || id !== triggerId) return;
     if (!up || cancel.className) return abort();
-    if (single || performance.now() - start < TAP_MS) {
-      if (!single) send(6);
-      primary();
-    } else send(2);
+    if (powerAtStart) {
+      if (input.ammo < 10) announce('Need 10');
+      else send(2);
+    } else send(1);
     owner = null;
+    powerAtStart = false;
     cancel.hidden = true;
   }
   for (const surface of [c,fire]) {

@@ -29,7 +29,7 @@ function setup(t) {
   const events = [];
   const input = createInput(canvas, {weapon_event: (...event) => events.push(event)}, '0', '', '');
   const button = name => elements.find(el => el.textContent === name);
-  return {canvas, input, button, fire: button('Fire\nUnified'), fields, tick: ms => time += ms, events};
+  return {canvas, input, button, fire: button('Fire\nNormal'), fields, tick: ms => time += ms, events};
 }
 
 const pointer = (pointerId, clientX = 0, clientY = 0) =>
@@ -85,7 +85,8 @@ test('pointer cancellation clears a movement stick touch', t => {
 });
 
 test('pause and resume discard a queued charged shot and movement', t => {
-  const {input, fire, events, tick} = setup(t);
+  const {input, fire, events, tick, button} = setup(t);
+  button('Power\nNormal').onclick();
   window.onkeydown({code: 'KeyA'});
   fire.onpointerdown(pointer(1));
   tick(3000);
@@ -115,8 +116,9 @@ test('keyboard and touch toggle light and inspection, firing returns to aim', t 
 });
 
 for (const ms of [0,249,250,1000,2999,3000,3500]) {
-  test('Unified release at ' + ms + ' ms', t => {
-    const {fire, tick, events, input, canvas} = setup(t);
+  test('High Power release at ' + ms + ' ms', t => {
+    const {fire, tick, events, input, canvas, button} = setup(t);
+    button('Power\nNormal').onclick();
     canvas.onpointerdown(pointer(1,100,100));
     fire.onpointerdown(pointer(0,600,100));
     assert.equal(fire.capture, 0);
@@ -130,13 +132,14 @@ for (const ms of [0,249,250,1000,2999,3000,3500]) {
     assert.ok(input.touches[1]);
     assert.ok(Math.abs(input.lookX + 1.8) < 1e-6);
     assert.equal(input.lookY, .12);
-    assert.deepEqual(events.map(x => x[0]), ms < 250 ? [3,6,1,0] : [3,2]);
+    assert.deepEqual(events.map(x => x[0]), [3,2]);
     assert.equal(events.at(-1)[1], ms);
   });
 }
 
 test('cancel target, capture loss and backgrounding discard late releases', t => {
-  const {fire, events} = setup(t);
+  const {fire, events, button} = setup(t);
+  button('Power\nNormal').onclick();
   fire.onpointerdown(pointer(1));
   fire.onpointerup(pointer(1,100,20));
   fire.onpointerdown(pointer(2));
@@ -149,15 +152,14 @@ test('cancel target, capture loss and backgrounding discard late releases', t =>
 });
 
 test('Normal waits for release and fires once even after a long hold', t => {
-  const {fire, fields, tick, events, button} = setup(t);
+  const {fire, tick, events, button} = setup(t);
   button('II').onclick();
-  fields.select.selectedIndex = 1;
   button('Resume').onclick();
   fire.onpointerdown(pointer(1));
   tick(5000);
   assert.deepEqual(events.map(x => x[0]), [8]);
   fire.onpointerup(pointer(1));
-  assert.deepEqual(events.map(x => x[0]), [8,1,0]);
+  assert.deepEqual(events.map(x => x[0]), [8,1]);
 });
 
 test('tap controls let one pointer move and aim during a charge', t => {
@@ -166,22 +168,23 @@ test('tap controls let one pointer move and aim during a charge', t => {
   fields.input.checked = true;
   button('Resume').onclick();
   button('Forward').onclick();
-  button('Charged').onclick();
-  button('Fire charged').onclick({detail:1});
+  button('Power\nNormal').onclick();
+  button('Fire High Power').onclick({detail:1});
   button('→').onclick();
   assert.ok(input.movement & 4);
   assert.ok(input.lookX > 0);
   tick(3000);
-  button('Fire charged').onclick({detail:0});
+  button('Release High Power').onclick({detail:0});
   button('Stop').onclick();
   assert.equal(input.movement,0);
   assert.deepEqual(events.map(x => x[0]), [8,3,2]);
   window.onblur();
-  assert.equal(button('Charged')['aria-pressed'], 'false');
+  assert.equal(button('Power\nHigh Power')['aria-pressed'], 'true');
 });
 
 test('hidden charge feedback never masks cooldown and look cannot steal Fire', t => {
-  const {canvas, fire, input, events} = setup(t);
+  const {canvas, fire, input, events, button} = setup(t);
+  button('Power\nNormal').onclick();
   canvas.onpointerdown(pointer(0,500,40));
   fire.onpointerdown(pointer(2));
   canvas.onpointerup(pointer(0,700,200));
