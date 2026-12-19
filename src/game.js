@@ -192,7 +192,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     // Advance existing bolts before launching another. Do not move on resume.
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i], start = b.distance;
-      b.distance += dt * (b.power ? 8 : 24);
+      b.distance += dt * (b.power ? 62.5 : 125);
       if (b.distance <= start) continue;
       ray.set(b.ray);
       const result = e.advance(b.power, start, b.distance);
@@ -215,14 +215,23 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     if (charge != input.charge || ammo != input.ammo) input.dirty = true;
     input.charge = charge;
     input.ammo = ammo;
-    if (weapon & 1 << 21) {
+    const fired = weapon & 1 << 21;
+    if (fired) {
       const power = (weapon >>> 11 & 1023) / 1000;
       input.until = reduced.matches ? 0 : now + 120;
       bolts.push({ray: F.slice(0, ray.length), power, distance: 0});
     }
     const recoil = Math.max(0, (input.until - now) / 120);
-    if (input.dirty || recoil || overlay.width != w || overlay.height != h) {
-      drawGun(w, h, input, recoil, reduced.matches);
+    if (fired || input.dirty || recoil || overlay.width != w || overlay.height != h) {
+      const muzzle = drawGun(w, h, input, recoil, reduced.matches);
+      if (fired) {
+        // Undo the view matrix's scaled right/up rows. The overlay uses
+        // 600 units along the short edge, positive Y down.
+        const b = bolts.at(-1), f = b.ray;
+        const axis = i => muzzle[i] / (300 * 1.43 * Math.hypot(f[i], f[i+4], f[i+8]));
+        const right = axis(0), up = -axis(1);
+        b.offset = [0,4,8].map(j => right * f[j] + up * f[j+1]);
+      }
       input.dirty = recoil;
     }
     input.setDoorPrompt(F[DOOR_ACTION]);
@@ -295,13 +304,12 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       gl.depthMask(false);
       for (const b of bolts) {
         const f = b.ray, d = b.distance;
-        if (d < .1) continue;
-        // Converge visually from the lower-right muzzle onto the aim ray.
-        const offset = .1 * d / (1 + d * d);
-        const point = j => f[FRAME_EYE_START + j] + f[j*4+3] * d +
-            offset * (f[j*4] * 2 - f[j*4+1] * 1.5);
+        // Start at the projected barrel, then converge on the hit ray.
+        const depth = Math.max(.4, d);
+        const point = j => f[FRAME_EYE_START + j] + f[j*4+3] * depth +
+            b.offset[j] * .4 / (1 + d * .15);
         gl.uniform1f(pw, b.power);
-        gl.uniform4f(pg, point(0), point(1), point(2), (b.power ? .52 : .14) * Math.min(1,d/2));
+        gl.uniform4f(pg, point(0), point(1), point(2), (b.power ? .52 : .14) * Math.min(1,depth/2));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       // Stagger a few soft steam puffs at the original impact.
