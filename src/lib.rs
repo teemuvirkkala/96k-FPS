@@ -213,8 +213,7 @@ pub extern "C" fn shoot(power: f32) -> usize {
     }
     for (id, &(start, end)) in s.cargo.iter().enumerate() {
         if start <= hit && hit < end {
-            // A destroyed support takes the box above it with it.
-            s.destroyed |= (if id == 0 || id == 4 { 3 } else { 1 }) << id;
+            s.destroyed |= world::DESTROY[id];
             s.rebuild();
             return s.nv;
         }

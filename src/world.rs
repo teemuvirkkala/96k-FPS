@@ -20,6 +20,11 @@ pub(super) const DOOR_FRONT: f32 = -12.1;
 pub(super) const DOOR_BACK: f32 = -12.3;
 pub(super) const BAY_END: f32 = -21.;
 
+// Bits identify the crates removed by a direct hit on each level crate.
+pub(super) const DESTROY: [u32; 7] = [
+    0b11, 1 << 1, 1 << 2, 1 << 3, (1 << 4) | (1 << 5), 1 << 5, 1 << 6,
+];
+
 impl State {
     // Draw objects first so depth testing skips hidden shell fragments.
     pub(super) fn rebuild(&mut self) {
