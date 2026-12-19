@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {boltRadius, recoilAt} from '../src/bolt.js';
 
 const module = new WebAssembly.Module(readFileSync(new URL('../dist/game.wasm', import.meta.url)));
 function setup() {
@@ -100,4 +101,21 @@ test('manual reload cancels charge and refills after three seconds', () => {
   event(2,3100);
   assert.equal(frame(3099).ammo,0);
   assert.deepEqual(frame(3100),{ammo:30,shot:false,power:0,charge:0});
+});
+
+test('normal bolts stay 7.62 mm across while charged bolts expand', () => {
+  for (const distance of [0, 1, 60]) assert.equal(boltRadius(0, distance) * 2, .00762);
+  assert.ok(boltRadius(1, 0) < boltRadius(1, 1));
+  assert.equal(boltRadius(1, 60), .52);
+});
+
+test('charged shots kick harder and take longer to settle', () => {
+  assert.ok(recoilAt(0, 1) > recoilAt(0, 0));
+  for (const power of [0, 1]) {
+    assert.ok(recoilAt(0, power) > recoilAt(60, power));
+    assert.ok(recoilAt(60, power) > 0);
+    assert.equal(recoilAt(300, power), 0);
+  }
+  assert.equal(recoilAt(120, 0), 0);
+  assert.ok(recoilAt(120, 1) > 0);
 });

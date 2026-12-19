@@ -112,7 +112,7 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   rotate.onclick = landscape;
   const input = {
     touches, lookX: 0, lookY: 0, ammo: 30,
-    light: false, inspect: false, dirty: true, until: 0, charge: 0,
+    light: false, inspect: false, dirty: true, kickPower: 0, firedAt: -Infinity, charge: 0,
     get movement() { return movement | latched; },
     get paused() { return menu.open || !rotate.hidden; },
     consumeLook() { input.lookX = input.lookY = 0; },
@@ -246,7 +246,8 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
     abort();
     stick.hidden = true;
     status.textContent = '';
-    noticeUntil = input.until = input.charge = 0;
+    noticeUntil = input.charge = 0;
+    input.firedAt = -Infinity;
     if (tap) fire.textContent = fireLabel();
     send(8);
   }

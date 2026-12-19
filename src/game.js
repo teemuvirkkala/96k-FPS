@@ -1,4 +1,4 @@
-import {launchRay} from './bolt.js';
+import {boltRadius, launchRay, recoilAt} from './bolt.js';
 import {createHud} from './hud.js';
 import {createOverlay} from './overlay.js';
 import {createInput} from './input.js';
@@ -217,12 +217,17 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     input.charge = charge;
     input.ammo = ammo;
     const fired = weapon & 1 << 21;
-    if (fired) input.until = reduced.matches ? 0 : now + 120;
-    const recoil = Math.max(0, (input.until - now) / 120);
-    if (fired || input.dirty || recoil || overlay.width != w || overlay.height != h) {
+    const power = (weapon >>> 11 & 1023) / 1000;
+    if (fired) {
+      input.kickPower = power;
+      input.firedAt = reduced.matches ? -Infinity : now;
+    }
+    const recoil = recoilAt(now - input.firedAt, input.kickPower);
+    // At READY the charge stops changing, but the arcs and sparks still move.
+    const animateOrb = ammo && charge && !input.inspect && !reduced.matches;
+    if (fired || input.dirty || recoil || animateOrb || overlay.width != w || overlay.height != h) {
       const muzzle = drawGun(w, h, input, recoil, reduced.matches);
       if (fired) {
-        const power = (weapon >>> 11 & 1023) / 1000;
         const launch = F.slice(0, ray.length);
         launchRay(launch, muzzle, e.aim_distance(), FRAME_EYE_START);
         bolts.push({ray: launch, power, distance: 0});
@@ -301,7 +306,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
         const f = b.ray, d = b.distance;
         const point = j => f[FRAME_EYE_START + j] + f[j*4+3] * d;
         gl.uniform1f(pw, b.power);
-        gl.uniform4f(pg, point(0), point(1), point(2), (b.power ? .52 : .14) * Math.min(1,(d + .4)/2));
+        gl.uniform4f(pg, point(0), point(1), point(2), boltRadius(b.power, d));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       // Stagger a few soft steam puffs at the original impact.

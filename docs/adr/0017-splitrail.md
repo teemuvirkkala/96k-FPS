@@ -8,8 +8,8 @@ and lift height. Turning after launch leaves the shot on course. A door can
 intercept an incoming shot. A hit can rebuild the world even when no trigger
 is pressed that frame.
 
-Draw depth-tested plasma sprites before bloom. Standard bolts travel at 24 m/s
-and charged bolts at 8 m/s. The visual offset near the muzzle fades with range.
+Draw depth-tested plasma sprites before bloom. Standard bolts travel at 125 m/s
+and charged bolts at 62.5 m/s. Only the charged sprite expands after launch.
 Collision follows the center ray for both sizes. Each active bolt costs one
 mesh scan and one draw per frame.
 

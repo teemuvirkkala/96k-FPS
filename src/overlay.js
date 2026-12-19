@@ -380,10 +380,10 @@ export function createOverlay(c) {
     const narrow = navigator.maxTouchPoints && (w < h * 1.53 || innerWidth < 710);
     const a = inspect ? 0.32 : -0.983,
       b = Math.sqrt(1 - a * a),
-      D = inspect ? 10 : 4.7 - recoil * 0.18,
+      D = inspect ? 10 : 4.7 - recoil * 0.12,
       F = inspect ? 1030 : 435;
     const X = inspect ? 0.08 : narrow ? 0.84 : 1.72,
-      Y = inspect ? 0.18 : -2.18;
+      Y = inspect ? 0.18 : -2.18 + recoil * 0.12;
     gl.uniform4f(view, a, b, 0, D);
     gl.uniform4f(projection, X, Y, (2 * scale * F) / w, (2 * scale * F) / h);
     const q = ammo ? charge : 0;
