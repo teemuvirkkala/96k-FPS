@@ -193,12 +193,14 @@ Pausing or losing focus clears held controls and cancels pending shots.
 Press or touch again to move or fire.
 
 Splitrail Overdrive carries 30 shots. Click Fire or use the touch Power switch to
-select a cyan standard bolt or an amber High Power bolt. A standard bolt costs one
-round. High Power costs ten and breaks cargo on impact. On desktop, hold the right
-mouse button for three seconds; on touch, select High Power and hold Fire. The
-amber ball grows at the muzzle, the rail covers spread and the cooling fins rise.
-Release at full charge to spend ten shots. Only the slower amber
-bolt breaks cargo on impact. A glowing wave vaporizes the box from the point of impact,
+select a cyan standard bolt or an amber High Power bolt. A standard bolt is
+7.62 mm across, costs one round and gives the rifle a light kick. On desktop,
+hold the right mouse button for three seconds to charge High Power. On touch,
+select High Power and hold Fire. The amber ball grows at the muzzle, the rail
+covers spread and the cooling fins rise. At READY the orb stops growing while
+its sparks keep moving. Release to spend ten rounds and fire with a stronger
+kick and longer recovery. Only the slower amber bolt breaks cargo on impact.
+A glowing wave vaporizes the box from the point of impact,
 leaving a small plume of steam. Shooting a lower box also vaporizes its load.
 The rifle shows remaining shots and charge progress. Emptying it starts a
 three-second cooldown. Toggle the flashlight with F or Light and the side

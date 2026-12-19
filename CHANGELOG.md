@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.3-alpha
+
+- Give Normal bolts a fixed 7.62 mm diameter and the rifle a light kick.
+- Keep the High Power orb moving at full size and give charged shots stronger recoil.
+
 ## 0.7.2-alpha
 
 - Add a left-thumb Normal/High Power switch, move the contextual door button above Fire,

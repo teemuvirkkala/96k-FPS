@@ -1,3 +1,13 @@
+// World units are metres. Only the charged plasma expands after launch.
+export function boltRadius(power, distance) {
+  return power ? .52 * Math.min(1, (distance + .4) / 2) : .00762 / 2;
+}
+
+export function recoilAt(elapsed, power) {
+  const remaining = Math.max(0, 1 - elapsed / (power ? 280 : 120));
+  return (power ? 4 : 1) * remaining ** 2;
+}
+
 // Convert the launch camera in place to the ray used by both advance and draw.
 // The overlay measures 600 units along the short edge with Y pointing down.
 export function launchRay(f, muzzle, range, eye) {
