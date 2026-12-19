@@ -231,7 +231,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
       input.kickPower = power;
       input.firedAt = reduced.matches ? -Infinity : now;
     }
-    const recoil = recoilAt(now - input.firedAt, input.kickPower);
+    const recoil = recoilAt(now - input.firedAt, input.kickPower, reduced.matches);
     // At READY the charge stops changing, but the arcs and sparks still move.
     const animateOrb = ammo && charge && !input.inspect && !reduced.matches;
     if (fired || input.dirty || recoil || animateOrb || overlay.width != w || overlay.height != h) {

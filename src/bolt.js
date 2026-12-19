@@ -3,9 +3,31 @@ export function boltRadius(power, distance) {
   return power ? .52 * Math.min(1, (distance + .4) / 2) : .00762 / 2;
 }
 
-export function recoilAt(elapsed, power) {
-  const remaining = Math.max(0, 1 - elapsed / (power ? 280 : 120));
-  return (power ? 4 : 1) * remaining ** 2;
+// Target IDs 0/1 drive normal/charged kick, 2 drives the shader rail groups.
+// Alternating time and displacement in sixteenths, linearly interpolated.
+const tracks = [
+  [0,16, 4,9, 8,4, 12,1, 16,0],
+  [0,64, 4,36, 8,16, 12,4, 16,0],
+  [0,0, 4,2, 12,14, 16,16],
+];
+
+function sample(id, phase) {
+  const keys = tracks[id], t = 16 * Math.max(0, phase);
+  for (let i = 2; i < keys.length; i += 2) {
+    if (t <= keys[i]) {
+      const f = (t - keys[i-2]) / (keys[i] - keys[i-2]);
+      return (keys[i-1] + f * (keys[i+1] - keys[i-1])) / 16;
+    }
+  }
+  return keys[keys.length-1] / 16;
+}
+
+export function recoilAt(elapsed, power, reduced) {
+  return reduced ? 0 : sample(power ? 1 : 0, elapsed / (power ? 280 : 120));
+}
+
+export function spreadAt(charge) {
+  return sample(2, charge);
 }
 
 // Convert the launch camera in place to the ray used by both advance and draw.
