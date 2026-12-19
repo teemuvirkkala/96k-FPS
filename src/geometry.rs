@@ -205,13 +205,11 @@ impl State {
         m: i32,
         sign: f32,
     ) {
-        for i in 0..=n {
-            let a = a0 + (a1 - a0) * i as f32 / n as f32;
-            let (c, s) = (cs(a), sn(a));
+        recipe::profile(rx, ry, a0, a1, n, true, |i, dx, dy, c, s| {
             let (nx, ny) = (-ry * c, -rx * s);
             let l = sqr(nx * nx + ny * ny) * sign;
-            self.add(x + rx * c, y + ry * s, nx / l, ny / l, m, i == 0);
-        }
+            self.add(x + dx, y + dy, nx / l, ny / l, m, i == 0);
+        });
     }
     // Fit whole tiles across each smooth strip. Offset ribs also need end caps.
     pub(super) fn sweep(&mut self, z0: f32, z1: f32, d: f32) {

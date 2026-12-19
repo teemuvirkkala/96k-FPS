@@ -22,6 +22,7 @@
 | [ADR-0018](0018-mesh-recipes.md) | Share wall assemblies as validated mesh recipes | Accepted |
 | [ADR-0019](0019-mesh-prefabs.md) | Expand flat mesh prefabs during world construction | Accepted |
 | [ADR-0020](0020-room-sections.md) | Compile room sections to direct Rust calls | Accepted |
+| [ADR-0021](0021-shared-profiles.md) | Share elliptical profiles between world and rifle meshes | Accepted |
 
 Add a new file `NNNN-short-name.md` for each decision and a row here. Supersede a
 decision with a new one instead of rewriting it.

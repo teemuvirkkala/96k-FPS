@@ -300,6 +300,40 @@ test('a stack can lose its top box alone or collapse from below', () => {
   assert.deepEqual(heights(bothGone, count), [0, Math.fround(2.1)], 'both boxes survive in the dissolve range');
 });
 
+test('ring scratch is bounded and returns counterclockwise XY pairs', () => {
+  const e = load();
+  const ptr = e.ring(24, 2);
+  assert.equal(ptr % 4, 0);
+  assert.ok(ptr > 0 && ptr + 24 * 8 <= e.memory.buffer.byteLength);
+  const p = new Float32Array(e.memory.buffer, ptr, 48);
+  for (let i = 0; i < 24; i++) {
+    const a = i * Math.PI / 12;
+    assert.ok(Math.abs(p[2*i] - 2*Math.cos(a)) < .003);
+    assert.ok(Math.abs(p[2*i+1] - 2*Math.sin(a)) < .003);
+  }
+  for (const n of [2, 25]) assert.throws(() => e.ring(n, 1), WebAssembly.RuntimeError);
+});
+
+function checkRifle(data) {
+  assert.equal(data.length, 89496 * 7);
+  const groups = new Set();
+  for (let i = 0; i < data.length; i += 21) {
+    const [x,y,z,nx,ny,nz,id, bx,by,bz,,,,, cx,cy,cz] = data.subarray(i, i + 21);
+    assert.ok(Number.isInteger(id) && id >= 0 && id < 39 && id % 10 <= 8);
+    groups.add(Math.floor(id / 10));
+    for (let j = i; j < i + 21; j += 7) {
+      assert.ok(Math.abs(data[j]) < 3 && Math.abs(data[j+1]) < 1.4 && Math.abs(data[j+2]) < .8);
+      assert.equal(data[j+6], id);
+      for (let k = 3; k < 6; k++) assert.equal(data[j+k], data[i+k]);
+    }
+    const u = bx-x, v = by-y, w = bz-z, r = cx-x, s = cy-y, t = cz-z;
+    const a = v*t-w*s, b = w*r-u*t, c = u*s-v*r;
+    assert.ok(Math.abs(Math.hypot(nx,ny,nz) - 1) < 1e-6);
+    assert.ok(a*nx + b*ny + c*nz > .999 * Math.hypot(a,b,c));
+  }
+  assert.deepEqual(groups, new Set([0,1,2,3]));
+}
+
 test('packed shadow pass and vertex attributes use the production ABI before and after door movement', () => {
   const e = load(), uploads = [], strides = [];
   let meshUploads = 0, contactUploads = 0;
@@ -326,18 +360,28 @@ test('packed shadow pass and vertex attributes use the production ABI before and
     },
   }, {get: (target, key) => target[key] ?? noop});
   const gunStrides = [];
+  let rifle, initial;
+  const fingerprint = () => createHash('sha256').update(rifle).digest('hex');
   let gunUploads = 0, gunDraws = 0;
   const gun = new Proxy({
     getProgramParameter: () => true,
     bufferData(_, data) {
       gunUploads++;
+      checkRifle(data);
+      rifle = data;
+      assert.notEqual(data.buffer, e.memory.buffer);
+      initial = fingerprint();
       assert.ok(data.length > 0 && data.length % 21 === 0);
       assert.ok(data.every(Number.isFinite));
     },
     vertexAttribPointer(_, size, type, normalized, stride, offset) {
       gunStrides.push([size, stride, offset]);
     },
-    drawArrays(_, first, count) { if (count > 3) gunDraws++; },
+    drawArrays(_, first, count) { if (count > 3) {
+      assert.equal(first, 0);
+      assert.equal(count * 7, rifle.length);
+      gunDraws++;
+    } },
     createRadialGradient: () => ({addColorStop: noop}),
   }, {get: (target, key) => target[key] ?? noop});
   const element = () => ({
@@ -379,6 +423,7 @@ test('packed shadow pass and vertex attributes use the production ABI before and
   assert.deepEqual(uploads, expected);
   assert.equal(meshUploads, 0, 'door motion only refreshes shadows');
   assert.equal(contactUploads, 0, 'door motion does not upload contacts');
+  assert.equal(fingerprint(), initial);
   location.hash = '#shadows';
   uploads.splice(0);
   tick(202);
@@ -412,6 +457,7 @@ test('packed shadow pass and vertex attributes use the production ABI before and
   assert.equal(steam, 0);
   assert.equal(meshUploads, 1, 'destruction uploads the mesh once');
   assert.equal(contactUploads, 1, 'destruction uploads contacts once');
+  assert.equal(fingerprint(), initial);
   assert.equal(gunUploads, 1, 'all poses reuse the original gun mesh');
   assert.ok(gunDraws > 1, 'the gun redraws for firing');
 });
