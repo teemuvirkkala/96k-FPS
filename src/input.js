@@ -20,7 +20,7 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   let prompt = 0;
   const input = {
     touches, movement: 0, lookX: 0, lookY: 0,
-    dirty: true, until: 0, charge: 0, power: 0,
+    light: false, inspect: false, dirty: true, until: 0, charge: 0, power: 0,
     get paused() { return menu.open; },
     consumeLook() { input.lookX = input.lookY = 0; },
     setDoorPrompt(value) {
@@ -30,7 +30,7 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
       action.textContent = (navigator.maxTouchPoints ? '' : '[E] ') + (prompt > 0 ? 'Open' : 'Close');
     },
   };
-  const press = (alt) => { e.weapon_event(1 | (alt ? 2 : 0), performance.now()); input.dirty = true; };
+  const press = (alt) => { input.inspect = false; e.weapon_event(1 | (alt ? 2 : 0), performance.now()); input.dirty = true; };
   const release = (alt, cancel) => { e.weapon_event(cancel ? 4 | (alt ? 2 : 0) : (alt ? 2 : 0), performance.now()); input.dirty = true; };
   // A blur can swallow both key releases and pointer cancellation.
   const fingers = {};
@@ -87,7 +87,20 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
   window.onmouseup = ev => {
     if (document.pointerLockElement == c && (ev.button == 0 || ev.button == 2)) release(ev.button == 2);
   };
+  const toggle = key => {
+    input[key] = !input[key];
+    input.dirty = true;
+    if (input.inspect) e.weapon_event(8, performance.now());
+  };
   if (navigator.maxTouchPoints) {
+    for (const key of ['light', 'inspect']) {
+      const button = action.cloneNode();
+      button.hidden = false;
+      button.style.cssText = buttonStyle + ';position:fixed;bottom:10px;left:' + (key == 'light' ? 8 : 98) + 'px';
+      button.textContent = key == 'light' ? 'Light' : 'Inspect';
+      button.onclick = () => toggle(key);
+      document.body.append(button);
+    }
     action.style.bottom = '144px';
     for (const alt of [false, true]) {
       const button = action.cloneNode();
@@ -118,6 +131,8 @@ export function createInput(c, e, bytes, cyan, hot, resetStats = () => {}) {
       return;
     }
     if (menu.open) return;
+    if (!ev.repeat && ev.code == 'KeyF') toggle('light');
+    if (!ev.repeat && ev.code == 'KeyI') toggle('inspect');
     const bit = bindings[ev.code];
     if (bit !== undefined && !keys[ev.code] && ++held[bit] == 1) input.movement |= 1 << bit;
     keys[ev.code] = 1;

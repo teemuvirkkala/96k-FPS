@@ -349,8 +349,22 @@ test('packed shadow pass and vertex attributes use the production ABI before and
   e.frame(0, 0, 0, 0, Math.PI / 2, .85, 1);
   e.weapon_event(8, 201);
   e.weapon_event(3, 202);
-  e.weapon_event(2, 1202);
-  tick(1202);
+  e.weapon_event(2, 3202);
+  tick(3202);
+  assert.equal(meshUploads, 0, "launch leaves the crate intact");
+  tick(4202);
   assert.equal(meshUploads, 1, 'destruction uploads the mesh once');
   assert.equal(contactUploads, 1, 'destruction uploads contacts once');
+});
+
+test('a bolt retains its launch direction and only hits in the segment it crosses', () => {
+  const e = load();
+  e.init();
+  e.frame(0, 0, 0, 0, 0, 0, 1);
+  const frame = new Float32Array(e.memory.buffer, e.ptr(3), 66);
+  new Float32Array(e.memory.buffer, e.ray_ptr(), 19).set(frame.subarray(0, 19));
+  e.frame(0, 0, 0, 0, 1, 0, 1);
+  assert.equal(e.advance(0, 0, 22), -1);
+  assert.equal(e.advance(0, 22, 23), 0);
+  assert.ok(Math.abs(frame[64] + 12.1) < .001);
 });

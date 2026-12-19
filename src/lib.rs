@@ -179,6 +179,7 @@ pub extern "C" fn init() -> i32 {
         p += 1;
     }
     s.materials.make_detail();
+    unsafe { WEAPON = gameplay::Weapon::new(); }
     s.player.pos = [0., 10.];
     s.player.yaw = 0.;
     s.player.pitch = 0.;
@@ -220,16 +221,38 @@ pub extern "C" fn ptr(i: i32) -> *mut u8 {
 // space the aim ray has x=y=0, so signed edge areas give barycentric weights
 // without dividing by depth (even for triangles crossing the eye plane).
 #[unsafe(no_mangle)]
-pub extern "C" fn shoot(power: f32) -> usize {
+pub extern "C" fn shoot(power: f32) -> i32 {
     // SAFETY: single-threaded, non-reentrant wasm instance.
     let s = unsafe { &mut *(&raw mut STATE) };
-    let f = &s.frame.values;
-    let mut nearest = 60.;
+    let mut ray = [0.; FRAME_EYE_START + 3];
+    ray.copy_from_slice(&s.frame.values[..FRAME_EYE_START + 3]);
+    trace(&ray, power, 0., 60.).max(0)
+}
+
+// JS retains the launch matrix and eye for each bolt. Only the segment
+// crossed this frame can hit, using the current door and cargo geometry.
+static mut RAY: [f32; FRAME_EYE_START + 3] = [0.; FRAME_EYE_START + 3];
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ray_ptr() -> *mut f32 {
+    (&raw mut RAY).cast()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn advance(power: f32, start: f32, end: f32) -> i32 {
+    // SAFETY: JS finishes copying the launch data before calling advance.
+    unsafe { trace(&*(&raw const RAY), power, start, end) }
+}
+
+// -1 in flight, 0 on impact, positive vertex count on rebuild.
+fn trace(f: &[f32], power: f32, start: f32, end: f32) -> i32 {
+    let s = unsafe { &mut *(&raw mut STATE) };
+    let mut nearest = end;
     let mut hit = s.mesh.nv;
     for i in (0..s.mesh.nv).step_by(3) {
         let project = |j: usize| {
             let v = &s.mesh.verts[i + j];
-            let y = v[1] + if v[8] == 6. { f[DOOR_HEIGHT] } else { 0. };
+            let y = v[1] + if v[8] == 6. { s.frame.values[DOOR_HEIGHT] } else { 0. };
             let row = |r: usize| {
                 let k = FRAME_VIEW_START + r;
                 f[k] * v[0]
@@ -244,15 +267,16 @@ pub extern "C" fn shoot(power: f32) -> usize {
         let (u, v, w) = (edge(b, c), edge(c, a), edge(a, b));
         if u >= 0. && v >= 0. && w >= 0. && u + v + w > 0. {
             let depth = (u * a[2] + v * b[2] + w * c[2]) / (u + v + w);
-            if depth >= 0.05 && depth < nearest {
+            if depth >= 0.05 && depth > start && depth <= nearest {
                 nearest = depth;
                 hit = i;
             }
         }
     }
+    if hit == s.mesh.nv { return -1; }
     for j in 0..(HIT_Z - HIT_X + 1) {
-        s.frame.values[HIT_X + j] = s.frame.values[FRAME_EYE_START + j]
-            + nearest * s.frame.values[FRAME_VIEW_START + FRAME_ROW_STRIDE * j + 3];
+        s.frame.values[HIT_X + j] = f[FRAME_EYE_START + j]
+            + nearest * f[FRAME_VIEW_START + FRAME_ROW_STRIDE * j + 3];
     }
     if power < 1. {
         return 0;
@@ -263,7 +287,7 @@ pub extern "C" fn shoot(power: f32) -> usize {
             s.rebuild();
             s.frame.values[WORLD_CHANGES] =
                 (s.frame.values[WORLD_CHANGES] as u32 | WORLD_REBUILT as u32) as f32;
-            return s.mesh.nv;
+            return s.mesh.nv as i32;
         }
     }
     0

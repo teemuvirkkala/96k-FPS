@@ -4,7 +4,7 @@ import {createInput} from './input.js';
 import {compileProgram, createPostPass} from './render.js';
 // Runs inside the packed page. The loader passes the wasm bytes as `W`;
 // the build replaces VS and FS with the minified shaders.
-/* global W, Z, VS, FS, SV, SF, PV, PF, DIAGNOSTICS */
+/* global W, Z, VS, FS, SV, SF, PV, PF, BV, BF, DIAGNOSTICS */
 const c = document.querySelector('canvas');
 const {hud, bytes, updateFrameStats} = createHud();
 // Laptops with two GPUs may otherwise give the page the slower one. The scene
@@ -25,6 +25,12 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const impact = u('J'), uV = u('V'), uE = u('E'), uL = u('L'), uH = u('H'), qH = gl.getUniformLocation(Q, 'H');
   const O = compileProgram(gl, PV, PF), uT = gl.getUniformLocation(O, 'T'), uB = gl.getUniformLocation(O, 'B'),
       uK = gl.getUniformLocation(O, 'K');
+
+  const lamp = u('Y'), bolts = [], ray = new Float32Array(M, e.ray_ptr(), FRAME_EYE_START + 3);
+  const plasma = compileProgram(gl, BV, BF);
+  const pw = gl.getUniformLocation(plasma, 'W'), pv = gl.getUniformLocation(plasma, 'V'), pg = gl.getUniformLocation(plasma, 'G'),
+      pr = gl.getUniformLocation(plasma, 'R');
+  let hitUntil = 0, hitPower = 0;
 
   const meshBuffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, meshBuffer);
@@ -179,18 +185,34 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     if (DIAGNOSTICS) globalThis.capture.camera(e, F, w / h);
     else e.frame(dt, input.movement, sx, sz, input.lookX, input.lookY, w / h);
     let shotCount = 0;
-    const weapon = e.weapon_update(now), shot = weapon >>> 21;
+    // Advance existing bolts before launching another. Do not move on resume.
+    for (let i = bolts.length - 1; i >= 0; i--) {
+      const b = bolts[i], start = b.distance;
+      b.distance += dt * (b.power ? 8 : 24);
+      if (b.distance <= start) continue;
+      ray.set(b.ray);
+      const result = e.advance(b.power, start, b.distance);
+      if (result >= 0) {
+        if (result) shotCount = result;
+        hitUntil = now + 150;
+        hitPower = b.power;
+      }
+      if (result >= 0 || b.distance > 60) bolts.splice(i, 1);
+    }
+    const weapon = e.weapon_update(now), ammo = weapon >>> 22;
     const charge = (weapon & 2047) / 1000;
-    if (charge != input.charge) input.dirty = true, input.charge = charge;
-    if (shot) {
+    if (charge != input.charge || ammo != input.ammo) input.dirty = true;
+    input.charge = charge;
+    input.ammo = ammo;
+    if (weapon & 1 << 21) {
       input.power = (weapon >>> 11 & 1023) / 1000;
       input.until = now + 120;
-      shotCount = e.shoot(input.power);
+      bolts.push({ray: F.slice(0, ray.length), power: input.power, distance: 0});
     }
     const flash = Math.max(0, (input.until - now) / 120);
-    if (input.dirty || flash || charge || overlay.width != w || overlay.height != h) {
-      drawGun(w, h, charge, flash, input.power);
-      input.dirty = flash || charge > 0 && charge < 1;
+    if (input.dirty || flash || overlay.width != w || overlay.height != h) {
+      drawGun(w, h, input, flash);
+      input.dirty = flash;
     }
     input.setDoorPrompt(F[DOOR_ACTION]);
     input.consumeLook();
@@ -241,9 +263,33 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
     gl.uniformMatrix4fv(uV, false, F, FRAME_VIEW_START, FRAME_VIEW_LEN);
     gl.uniform4fv(uE, F, FRAME_EYE_START, FRAME_EYE_LEN);
     gl.uniform4fv(uL, F, FRAME_LIGHTS_START, FRAME_LIGHTS_LEN);
-    gl.uniform4f(impact, F[HIT_X], F[HIT_Y], F[HIT_Z], flash * (1 + input.power * 5));
+    gl.uniform4f(impact, F[HIT_X], F[HIT_Y], F[HIT_Z], Math.max(0, (hitUntil - now) / 150) * (1 + hitPower * 5));
+    const on = input.light && !input.inspect;
+    gl.uniform3f(lamp, on ? F[3] : 0, on ? F[7] : 0, on ? F[11] : 0);
     gl.uniform1f(uH, F[DOOR_HEIGHT]);
     gl.drawArrays(gl.TRIANGLES, 0, n);
+    if (bolts.length) {
+      gl.useProgram(plasma);
+      gl.uniformMatrix4fv(pv, false, F, FRAME_VIEW_START, FRAME_VIEW_LEN);
+      const scale = 1.43 * Math.min(w, h);
+      gl.uniform2f(pr, scale / w, scale / h);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.depthMask(false);
+      for (const b of bolts) {
+        const f = b.ray, d = b.distance;
+        if (d < .1) continue;
+        // Converge visually from the lower-right muzzle onto the aim ray.
+        const offset = .1 * d / (1 + d * d);
+        const point = j => f[FRAME_EYE_START + j] + f[j*4+3] * d +
+            offset * (f[j*4] * 2 - f[j*4+1] * 1.5);
+        gl.uniform1f(pw, b.power);
+        gl.uniform4f(pg, point(0), point(1), point(2), (b.power ? .52 : .14) * Math.min(1,d/2));
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, hdr ? targets[0] : null);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     if (hdr) {

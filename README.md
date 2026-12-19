@@ -5,11 +5,13 @@ A first-person game in **one web page of at most 96 KiB** (98,304 bytes), in the
 compiled to WebAssembly, and drawn with WebGL2. It runs on desktop browsers and on Android
 phones.
 
-**Version 0.6.1-alpha** clears held controls and pending shots when the game loses focus.
+**Version 0.7.0-alpha** adds Splitrail. Each click launches one plasma bolt.
+The rifle holds 30 shots and cools for three seconds when empty.
 
-To try the pulse rifle, aim at an orange cargo box and hold
-the secondary trigger until the amber ring closes (one second). Release to
-destroy the box and any box resting on it.
+Aim at an orange cargo box and hold the secondary trigger for three seconds.
+Watch the amber ball grow between the rails. Release at READY to launch a
+larger, slower bolt that costs ten shots. An early release cancels the charge.
+The box and its load collapse when the bolt reaches them.
 
 - Concept and plan: [docs/spec/concept.md](docs/spec/concept.md)
 - Decisions: [docs/adr/](docs/adr/README.md)
@@ -21,10 +23,10 @@ destroy the box and any box resting on it.
 | Part | Raw bytes | Compressed |
 |---|---:|---:|
 | HTML + boot script | 763 | 763 |
-| JS + shaders | 17,900 | 8,121 |
-| wasm | 20,187 | 10,680 |
-| Payload (JS + wasm together) | 38,090 | 19,931 |
-| **dist/index.html** | | **20,694 (21.1% of the budget)** |
+| JS + shaders | 21,222 | 9,639 |
+| wasm | 21,351 | 11,299 |
+| Payload (JS + wasm together) | 42,576 | 22,160 |
+| **dist/index.html** | | **22,923 (23.3% of the budget)** |
 
 For the first comparison, save the base revision's packed page outside `dist/` because it
 does not have a JSON report yet. Keep Node, rustup, npm dependencies and build options the
@@ -131,8 +133,10 @@ For fixed-camera screenshots, sampling comparisons and source maps, see
 | Pause and read About | Esc or P | Tap Pause |
 | Move | W A S D or arrow keys | Drag on the left half of the screen |
 | Look | Mouse (click to lock the pointer) | Drag on the right half |
-| Pulse | Left click, hold to repeat | Tap or hold Fire on the right |
+| Plasma bolt | Left click | Tap Fire |
 | Charge and release | Hold and release right mouse | Hold and release Charge on the right |
+| Toggle under-barrel flashlight | F | Tap Light |
+| Inspect or return to aim | I | Tap Inspect |
 | Open or close nearby door | E | Tap Open or Close above Charge |
 
 The first tap on a phone switches to full screen.

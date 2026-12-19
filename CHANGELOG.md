@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.0-alpha
+
+- Replace the pulse rifle with Splitrail. Standard and charged plasma bolts travel through the room before impact.
+- Add a 30-shot capacity, three-second cooldown and three-second charge costing ten shots.
+- Add a weapon display, inspection view and under-barrel flashlight on desktop and touch screens.
+
 ## 0.6.1-alpha
 
 - Clear movement, camera input and weapon controls when the game loses focus.
