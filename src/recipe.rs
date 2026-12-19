@@ -1,3 +1,32 @@
+// Sweep an elliptical profile. World strips need the seam endpoint for UVs,
+// closed weapon loops wrap the last edge directly to the first point.
+pub(super) fn profile(
+    rx: f32, ry: f32, start: f32, end: f32, n: i32, seam: bool,
+    mut emit: impl FnMut(i32, f32, f32, f32, f32),
+) {
+    for i in 0..n + seam as i32 {
+        let a = start + (end - start) * i as f32 / n as f32;
+        let (c, s) = (crate::cs(a), crate::sn(a));
+        emit(i, rx * c, ry * s, c, s);
+    }
+}
+
+use crate::layout::{RING_MAX, RING_STRIDE};
+type Ring = [[f32; RING_STRIDE]; RING_MAX];
+static mut RING: Ring = [[0.; RING_STRIDE]; RING_MAX];
+
+// Scratch is valid until the next ring call. Never borrow the world mesh.
+#[unsafe(no_mangle)]
+pub extern "C" fn ring(n: i32, radius: f32) -> *const Ring {
+    assert!((3..=RING_MAX as i32).contains(&n));
+    // SAFETY: single-threaded non-reentrant wasm. JS copies before reuse.
+    let points = unsafe { &mut *(&raw mut RING) };
+    profile(radius, radius, 0., crate::PI * 2., n, false, |i, x, y, _, _| {
+        points[i as usize] = [x, y];
+    });
+    points
+}
+
 // Wall boxes in centimetres. The low nibble selects one material for all faces.
 const BOX: u8 = 0x10;
 const END: u8 = 0;

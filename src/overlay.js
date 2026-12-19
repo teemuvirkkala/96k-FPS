@@ -1,6 +1,6 @@
-/* global GV, GF, PV, GP */
+/* global GV, GF, PV, GP, RING_STRIDE */
 import {compileProgram} from './render.js';
-export function createOverlay(c) {
+export function createOverlay(c, e) {
   const overlay = document.createElement('canvas'),
     g = overlay.getContext('2d');
   overlay.style.cssText = 'inset:0;pointer-events:none';
@@ -64,17 +64,16 @@ export function createOverlay(c) {
       j = y + h / 2;
     plate(m, z, d, e, a, i, b, i, b, j, a, j);
   }
-  function tube(m, x, y, z, r, len, axis = 0, n = 24, r2 = r) {
+  function profile(n, r) {
+    const p = new Float32Array(e.memory.buffer, e.ring(n, r), n * RING_STRIDE);
+    return Array.from({length: n}, (_, i) => [p[i * RING_STRIDE], p[i * RING_STRIDE + 1]]);
+  }
+  function tube(m, x, y, z, r, len, axis = 0, n = 24) {
     if (x > 1.91 && y > -0.12 && Math.abs(z) > 0.26) m += 10;
-    const ring = (h, k) =>
-      Array.from({length: n}, (_, i) => {
-        const a = (6.283185 * i) / n,
-          u = Math.cos(a) * k,
-          v = Math.sin(a) * k;
-        return axis == 2 ? [x + u, y + v, z + h] : axis == 1 ? [x + u, y + h, z + v] : [x + h, y + u, z + v];
-      });
-    const a = ring(-len / 2, r),
-      b = ring(len / 2, r2);
+    const points = profile(n, r);
+    const ring = h => points.map(([u, v]) =>
+      axis == 2 ? [x + u, y + v, z + h] : axis == 1 ? [x + u, y + h, z + v] : [x + h, y + u, z + v]);
+    const a = ring(-len / 2), b = ring(len / 2);
     bridge(m, a, b);
     for (const p of [a, b]) for (let i = 2; i < n; i++) tri(m, p[0], p[i - 1], p[i]);
   }
@@ -257,11 +256,9 @@ export function createOverlay(c) {
       block(5, x, 0.49, s * 0.34, 0.043, 0.018, 0.16, 0.004);
     }
     tube(2, 2.287, -0.34, 0.19 * s, 0.041, 0.403);
-    for (let j = 0; j < 8; j++) {
-      const a = (6.28 * j) / 8;
-      tube(3, 2.346, -0.36 + 0.192 * Math.cos(a), 0.192 * Math.sin(a), 0.019, 0.201);
-    }
   }
+  for (const [u, v] of profile(8, 0.192))
+    tube(3, 2.346, -0.36 + u, v, 0.019, 0.201);
   for (let x of [-1.22, -0.625]) {
     block(2, x, 0.955, 0, 0.108, 0.13, 0.739, 0.018);
     for (let j = -1; j < 2; j++) block(6, x - 0.056, 0.969, j * 0.166, 0.013, 0.024, 0.113, 0.002);
@@ -270,6 +267,7 @@ export function createOverlay(c) {
   for (let i = 0; i < 7; i++) block(5, -1.111 + i * 0.063, 0.99, 0, 0.031, 0.064, 0.521, 0.009);
 
   function cable(m, r, ...keys) {
+    const points = profile(10, r);
     let last;
     for (let j = 0; j <= 32; j++) {
       const t = j / 32,
@@ -277,7 +275,7 @@ export function createOverlay(c) {
       const [x, y, z] = keys[0].map(
         (v, i) => v * u * u * u + 3 * t * u * u * keys[1][i] + 3 * t * t * u * keys[2][i] + t * t * t * keys[3][i],
       );
-      const ring = Array.from({length: 10}, (_, i) => [x, y + Math.sin(0.628 * i) * r, z + Math.cos(0.628 * i) * r]);
+      const ring = points.map(([u, v]) => [x, y + v, z + u]);
       if (last) bridge(j % 3 == 0 && m == 3 ? 0 : m, last, ring);
       last = ring;
     }

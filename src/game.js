@@ -150,7 +150,7 @@ WebAssembly.instantiate(W).then(({instance: {exports: e}}) => {
   const pass = createPostPass(gl, {FB, uT, uB, uK});
 
   // Device input and weapon feedback are independent modules bundled into this page.
-  const {overlay, drawGun, cyan, hot} = createOverlay(c);
+  const {overlay, drawGun, cyan, hot} = createOverlay(c, e);
   let last = 0, frames = 0, second = 0, worst = 0, gpu = 0, gpuFrames = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const input = createInput(c, e, bytes, cyan, hot, () => {
