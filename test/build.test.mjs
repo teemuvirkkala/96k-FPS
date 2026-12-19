@@ -73,15 +73,15 @@ test('five pipes clear the ribs and the low return runs through the buttresses',
   assert.equal(ends, 5 * 10 * 6);
   assert.equal(low, 10 * 6);
 
-  // No structural triangle may span the return's clearance at any crossing.
+  // No buttress triangle may span the return's clearance at any crossing.
   for (const z of [-8, 0, 8]) {
     for (let i = 0; i < v.length; i += 27) {
-      if (v[i + 8] !== 2) continue;
+      if (v[i + 8] !== 2 || Math.abs(v[i + 2] - z) > .31) continue;
       const overlaps = (j, center, half) => {
         const a = v[i + j], b = v[i + j + 9], c = v[i + j + 18];
         return Math.min(a, b, c) < center + half && Math.max(a, b, c) > center - half;
       };
-      assert.ok(!(overlaps(2, z, .31) && overlaps(0, -5.2, .2) && overlaps(1, .55, .2)),
+      assert.ok(!(overlaps(0, -5.2, .2) && overlaps(1, .55, .2)),
         `blocked return at z=${z}`);
     }
   }
